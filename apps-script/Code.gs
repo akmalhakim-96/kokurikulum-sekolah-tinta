@@ -432,6 +432,39 @@ function findStudent_(studentId) {
   return allStudents_().filter(function (m) { return String(m['ID MURID']) === id; })[0];
 }
 
+// ---------------------------------------------------------------- Bukti ibu bapa (audit)
+
+// Fail yang ibu bapa muat naik disimpan dalam folder sekolah "KOKURIKULUM 2027" (Shared drive):
+//   KOKURIKULUM 2027 / BUKTI PAJSK IBU BAPA / <KELAS> / <ID MURID - NAMA> /
+//     2027-03-14_NEGERI_SUKAN-&-PERMAINAN_Kejohanan-Catur_SIJIL.pdf
+// Selepas penyelaras menyemak, nama fail diawali LULUS_ atau DITOLAK_ supaya juruaudit
+// nampak status setiap bukti terus dalam Drive.
+var FOLDER_BUKTI_IBU_BAPA_ID = '1Wu8fpUoJ9Sx2iwsrBeZNUHJJfUJmI6Mo';
+var NAMA_FOLDER_BUKTI_IBU_BAPA = 'BUKTI PAJSK IBU BAPA';
+
+function parentEvidenceFolder_(studentId) {
+  var murid = findStudent_(studentId);
+  if (!murid) throw new Error('Murid tidak dijumpai: ' + studentId);
+  var root = folderByName_(DriveApp.getFolderById(FOLDER_BUKTI_IBU_BAPA_ID), NAMA_FOLDER_BUKTI_IBU_BAPA);
+  var kelas = folderByName_(root, String(murid['KELAS'] || 'TANPA KELAS').toUpperCase().trim());
+  return folderByName_(kelas, studentId + ' - ' + murid['NAMA PENUH']);
+}
+
+/** Tambah awalan status (LULUS_/DITOLAK_) pada fail bukti dalam pautan Drive. */
+function markEvidenceFiles_(urls, status) {
+  urls.forEach(function (url) {
+    var m = String(url || '').match(/[-\w]{25,}/);
+    if (!m) return;
+    try {
+      var f = DriveApp.getFileById(m[0]);
+      var base = f.getName().replace(/^(LULUS|DITOLAK|MENUNGGU)_/, '');
+      f.setName(status === 'MENUNGGU' ? base : status + '_' + base);
+    } catch (err) {
+      // fail dipadam / tiada akses: abaikan, status tetap direkod dalam Sheet
+    }
+  });
+}
+
 /** Folder bukti murid: BUKTI KOKURIKULUM <tahun>/<KELAS>/<ID - NAMA>. */
 function studentFolder_(studentId) {
   var settings = readSettings_();
@@ -458,12 +491,15 @@ function uploadFile_(b) {
   var folder;
   if (b.target === 'acara') {
     folder = DriveApp.getFolderById(String(readSettings_()['ID FOLDER SURAT ACARA']));
+  } else if (b.target === 'ibubapa') {
+    folder = parentEvidenceFolder_(b.studentId);
   } else {
     folder = studentFolder_(b.studentId);
   }
   var ext = (String(b.fileName || '').match(/\.[A-Za-z0-9]+$/) || [''])[0];
   var name = [
     b.date || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'),
+    safeName_(b.level),
     safeName_(b.category),
     safeName_(b.programName),
     (b.kind || 'BUKTI').toUpperCase()
@@ -476,12 +512,13 @@ function uploadFile_(b) {
 /** Ibu bapa hantar pencapaian luar: muat naik sijil + surat, tambah baris MENUNGGU. */
 function submitParentAchievement_(user, b) {
   var row = b.row || {};
-  var common = { studentId: row['ID MURID'], date: row['TARIKH ACARA'], category: row['KATEGORI'], programName: row['NAMA PROGRAM'] };
+  var common = { target: 'ibubapa', studentId: row['ID MURID'], date: row['TARIKH ACARA'], level: row['PERINGKAT PENGLIBATAN'],
+    category: row['KATEGORI'], programName: row['NAMA PROGRAM'] };
   if (b.certificate) {
-    row['SIJIL (PAUTAN)'] = uploadFile_(Object.assign({}, common, b.certificate, { kind: 'SIJIL' }));
+    row['SIJIL (PAUTAN)'] = uploadFile_(Object.assign({}, common, b.certificate, { target: 'ibubapa', kind: 'SIJIL' }));
   }
   if (b.letter) {
-    row['SURAT PAJSK / BSKK (PAUTAN)'] = uploadFile_(Object.assign({}, common, b.letter, { kind: 'SURAT' }));
+    row['SURAT PAJSK / BSKK (PAUTAN)'] = uploadFile_(Object.assign({}, common, b.letter, { target: 'ibubapa', kind: 'SURAT' }));
   }
   row['ID BUKTI'] = row['ID BUKTI'] || 'IB-' + new Date().getTime();
   row['SUMBER'] = 'IBU BAPA';
@@ -589,6 +626,10 @@ function reviewAchievement_(user, b) {
   if (b.category !== undefined) row['KATEGORI'] = b.category;
   if (b.note !== undefined) row['CATATAN PENYELARAS'] = b.note;
   upsertRows_('PENCAPAIAN', ['ID BUKTI'], [row]);
+  var saved = readTab_('PENCAPAIAN').filter(function (r) { return String(r['ID BUKTI']) === String(b.id); })[0];
+  if (saved && saved['SUMBER'] === 'IBU BAPA') {
+    markEvidenceFiles_([saved['SIJIL (PAUTAN)'], saved['SURAT PAJSK / BSKK (PAUTAN)']], status);
+  }
   log_(user, 'SEMAK ' + status, 'PENCAPAIAN', b.id, b.note || '');
   return {};
 }

@@ -55,7 +55,10 @@ Salin juga fail **LogMasuk.gs** dan **SemakanAI.gs** ke projek Apps Script.
 - Lajur yang tajuknya mengandungi `(AUTO)` (contoh KEHADIRAN lajur N) ialah formula dan tidak ditulis.
 - Murid yang dipadam dalam app tidak dipadam dari Sheet; STATUS ditukar ke `BERPINDAH`.
 - Setiap tulisan dicatat dalam tab **LOG**.
-- Fail bukti murid disimpan di `BUKTI KOKURIKULUM 2027/<KELAS>/<ID - NAMA>/`,
+- Fail yang **ibu bapa** muat naik: folder sekolah *KOKURIKULUM 2027* (Shared drive) >
+  `BUKTI PAJSK IBU BAPA/<KELAS>/<ID - NAMA>/`, nama `tarikh_PERINGKAT_KATEGORI_program_SIJIL.pdf`.
+  Selepas semakan, nama fail diawali `LULUS_` / `DITOLAK_` (`FOLDER_BUKTI_IBU_BAPA_ID` dalam Code.gs).
+- Fail bukti murid (guru) disimpan di `BUKTI KOKURIKULUM 2027/<KELAS>/<ID - NAMA>/`,
   nama fail `tarikh_kategori_program_SIJIL.pdf`. Surat acara di folder SURAT ACARA.
 
 ## 5. API (untuk pembangun)
