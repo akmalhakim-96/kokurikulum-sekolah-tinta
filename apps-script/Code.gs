@@ -525,14 +525,22 @@ function read_(who, action, p) {
     return { ok: true, results: results };
   }
   if (action === 'getParentData') {
+    // Baris IBU BAPA milik emel ini sahaja (semua status), supaya ibu bapa nampak status permohonan.
+    var linkEmail = who.email || String(p.email || '').toLowerCase().trim();
+    var links = !linkEmail ? [] : readTab_('IBU BAPA').filter(function (r) {
+      return String(r['EMEL IBU BAPA']).toLowerCase().trim() === linkEmail;
+    }).map(function (r) {
+      return { studentId: r['ID MURID'], studentName: r['NAMA MURID'], kelas: r['KELAS'],
+        relation: r['HUBUNGAN'], status: r['STATUS AKAUN'], registeredAt: r['TARIKH DAFTAR'] };
+    });
     if (who.role !== 'ibubapa' && who.role !== 'open' && who.role !== 'admin') {
-      return { ok: true, role: who.role, email: who.email, children: [], achievements: [] };
+      return { ok: true, role: who.role, email: who.email, links: links, children: [], achievements: [] };
     }
     var ids = who.role === 'ibubapa' ? childrenOf_(who.email) : String(p.studentIds || '').split(',').filter(String);
     var children = readTab_('MURID').filter(function (m) { return ids.indexOf(String(m['ID MURID'])) >= 0; })
       .map(function (m) { return { id: m['ID MURID'], name: m['NAMA PENUH'], kelas: m['KELAS'], tahap: m['TAHAP'] }; });
     var ach = readTab_('PENCAPAIAN').filter(function (a) { return ids.indexOf(String(a['ID MURID'])) >= 0; });
-    return { ok: true, role: who.role, email: who.email, children: children, achievements: ach };
+    return { ok: true, role: who.role, email: who.email, links: links, children: children, achievements: ach };
   }
   // getAll: guru dan admin sahaja.
   requireRole_(who, ['admin', 'guru']);
