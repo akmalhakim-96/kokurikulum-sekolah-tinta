@@ -66,8 +66,6 @@ Logik ada dalam `src/parentPortal/logic.ts` (diuji: `npm test`).
      `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`.
    - Settings > Pages > Custom domain: taip domain, Save, tunggu semakan DNS, tanda
      **Enforce HTTPS**.
-   - Tambah repo Variable `CUSTOM_DOMAIN` (nilai = domain itu) supaya app dibina di
-     akar `/`, kemudian Actions > Deploy > Run workflow.
 
 ## Had versi ini
 
