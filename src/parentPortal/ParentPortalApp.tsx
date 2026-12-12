@@ -427,6 +427,7 @@ const SubmissionForm: React.FC<{ child: Child; onDone: () => void }> = ({ child,
     let ai: { analysis?: DocumentAnalysis; suggestion?: ReviewSuggestion; error?: string } = {};
     try {
       const analysis = await analyseDocuments({
+        studentId: String(child.id),
         studentName: child.name,
         activityName: claim.activityName,
         certificate: sijil,

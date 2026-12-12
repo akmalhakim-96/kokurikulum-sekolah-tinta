@@ -56,6 +56,14 @@ function doPost(e) {
   } catch (err) {
     return json_({ ok: false, error: 'Data tidak sah' });
   }
+  // Semakan AI (SemakanAI.gs) mengambil masa; jalankan tanpa kunci skrip supaya tulisan lain tidak tersekat.
+  if (body.action === 'analyseDocuments') {
+    try {
+      return json_(Object.assign({ ok: true }, analyseDocuments_(identify_(body.idToken), body)));
+    } catch (err) {
+      return json_({ ok: false, error: String(err && err.message || err) });
+    }
+  }
   var lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {

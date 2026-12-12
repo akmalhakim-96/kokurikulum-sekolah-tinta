@@ -1,5 +1,5 @@
 /**
- * Panggilan Portal Ibu Bapa ke Apps Script (Google Sheet + Drive) dan ke server.ts (AI).
+ * Panggilan Portal Ibu Bapa ke Apps Script (Google Sheet + Drive + semakan AI).
  * Rujuk apps-script/README.md bahagian 5 untuk API.
  */
 import { getBackendUrl } from '../sheetsBackend';
@@ -70,31 +70,22 @@ export async function submitParentAchievement(row: AchievementRow, certificate: 
   });
 }
 
-/** Minta server.ts membaca sijil + surat dengan Gemini. Kunci API hanya di pelayan. */
+/** Minta Apps Script (SemakanAI.gs) membaca sijil + surat dengan Gemini. Kunci API hanya dalam skrip. */
 export async function analyseDocuments(p: {
+  studentId: string;
   studentName: string;
   activityName: string;
   certificate: UploadDoc;
   letter: UploadDoc;
 }): Promise<DocumentAnalysis> {
-  const token = currentIdToken();
-  const res = await fetch('/api/semak-dokumen', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token || ''}` },
-    body: JSON.stringify({
-      studentName: p.studentName,
-      activityName: p.activityName,
-      documents: [
-        { kind: 'sijil', mimeType: p.certificate.mimeType, base64: p.certificate.base64 },
-        { kind: 'surat', mimeType: p.letter.mimeType, base64: p.letter.base64 },
-      ],
-    }),
+  const r = await callApi<{ analysis: DocumentAnalysis }>('analyseDocuments', {
+    studentId: p.studentId,
+    studentName: p.studentName,
+    activityName: p.activityName,
+    certificate: { base64: p.certificate.base64, mimeType: p.certificate.mimeType },
+    letter: { base64: p.letter.base64, mimeType: p.letter.mimeType },
   });
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error(body.error || `Analisis AI tidak tersedia (${res.status}).`);
-  }
-  return (await res.json()) as DocumentAnalysis;
+  return r.analysis;
 }
 
 // ---------- Penyelaras ----------

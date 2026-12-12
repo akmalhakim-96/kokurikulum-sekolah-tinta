@@ -20,7 +20,7 @@ Pautan kedua-dua halaman ada di menu sisi app guru (bahagian "Portal Ibu Bapa").
    pautan (`registerParent`). Baris IBU BAPA: STATUS AKAUN = MENUNGGU PENGESAHAN.
 2. Penyelaras sahkan atau tolak pautan (STATUS AKAUN = AKTIF / DITOLAK).
 3. Ibu bapa isi borang dan muat naik **sijil** + **surat PAJSK**. Sebelum disimpan,
-   `server.ts` (Gemini) membaca kedua-dua dokumen: tajuk program, peringkat,
+   Apps Script (`apps-script/SemakanAI.gs`, Gemini) membaca kedua-dua dokumen: tajuk program, peringkat,
    kedudukan, dan kenyataan dikira / tidak dikira. Sistem menyemak tajuk sijil sama
    dengan surat dan mengira andaian markah. Hasil disimpan dalam lajur
    **SEMAKAN AI** (JSON) dan **MARKAH CADANGAN**. Jika AI gagal, penghantaran tetap
@@ -52,9 +52,14 @@ Logik ada dalam `src/parentPortal/logic.ts` (diuji: `npm test`).
    Client ID ke TETAPAN **GOOGLE CLIENT ID** dan ke `VITE_GOOGLE_CLIENT_ID`.
 3. **Penyelaras**: masukkan e-mel dalam TETAPAN **EMEL PENYELARAS (SEMAK HANTARAN
    IBU BAPA)**.
-4. **AI (Gemini)**: `server.ts` memerlukan `GEMINI_API_KEY`, `GOOGLE_CLIENT_ID` dan
-   `APPS_SCRIPT_URL`. Jalankan `npm run build && npm start`. Semasa pembangunan:
-   `npm run dev:server` + `npm run dev` (Vite proxy `/api`).
+4. **AI (Gemini)**: dapatkan kunci di https://aistudio.google.com/apikey. Dalam
+   Apps Script: tambah fail `SemakanAI.gs` (salin dari repo), kemudian
+   **Project Settings > Script Properties** tambah `GEMINI_API_KEY` (dan pilihan
+   `GEMINI_MODEL`). Deploy > Manage deployments > Edit > New version.
+5. **GitHub Pages**: Settings > Pages > Source = **GitHub Actions**. Settings >
+   Secrets and variables > Actions > **Variables**: `VITE_APPS_SCRIPT_URL` dan
+   `VITE_GOOGLE_CLIENT_ID`. Setiap push ke `main` membina dan menerbitkan app ke
+   `https://akmalhakim-96.github.io/kokurikulum-sekolah-tinta/`.
 
 ## Had versi ini
 
