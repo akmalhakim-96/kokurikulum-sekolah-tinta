@@ -65,7 +65,7 @@ Semua panggilan: `POST <URL>` dengan `Content-Type: text/plain` dan badan JSON
 | `whoami` | semua | | `{role,email}` |
 | `getAll` | guru, admin | | `{data:{MURID:[...],GURU,...,TETAPAN:{},UNIT:[{name,category}]}}` |
 | `searchStudents` | log masuk | `q` (min 3 huruf) | `{results:[{id,name,kelas}]}` (tiada No. KP) |
-| `getParentData` | ibubapa (admin: `studentIds` "TS1,TS2") | | `{children:[{id,name,kelas,tahap}], achievements:[baris PENCAPAIAN]}` |
+| `getParentData` | ibubapa (admin: `studentIds` "TS1,TS2") | | `{links:[{studentId,studentName,kelas,relation,status,registeredAt}] (semua status, emel sendiri sahaja), children:[{id,name,kelas,tahap}], achievements:[baris PENCAPAIAN]}` |
 | `registerParent` | log masuk | `studentId, parentName, relation, phone` | baris IBU BAPA, STATUS = MENUNGGU PENGESAHAN |
 | `submitParentAchievement` | ibubapa anak itu | `row` (lajur PENCAPAIAN), `certificate`, `letter` = `{base64,fileName,mimeType}` | `{id,certificateUrl,letterUrl}`; STATUS SEMAKAN = MENUNGGU, SUMBER = IBU BAPA |
 | `reviewAchievement` | admin | `id, status (LULUS/DITOLAK/MENUNGGU), score?, category?, note?` | |
@@ -79,7 +79,9 @@ Semua panggilan: `POST <URL>` dengan `Content-Type: text/plain` dan badan JSON
 Kunci setiap tab untuk `upsertRows`: MURID = ID MURID; GURU = ID GURU + NAMA PENUH GURU;
 IBU BAPA = EMEL IBU BAPA + ID MURID; TAKWIM = ID SESI + NAMA UNIT KOKURIKULUM;
 KEHADIRAN = ID MURID + ID SESI; DUTY LIVING SKILLS = ID SESI + KELAS;
-lain-lain = lajur ID tab itu. Guru tidak boleh mengubah baris PENCAPAIAN yang SUMBER = IBU BAPA.
+lain-lain = lajur ID tab itu.
+
+PENCAPAIAN: `MARKAH DILULUSKAN` (S) ialah **markah pencapaian dalam nombor sahaja**, kerana RUMUSAN PAJSK menggunakan MAXIFS pada lajur ini. Markah penglibatan ditulis dalam `MARKAH PENGLIBATAN DILULUSKAN` (Y). Lajur `PENGANJUR` (Z) dan `KETERANGAN` (AA) juga ada. Anugerah/pingat ditulis dalam lajur `PENCAPAIAN` (TEMPAT PERTAMA ... PENYERTAAN SAHAJA). Guru tidak boleh mengubah baris PENCAPAIAN yang SUMBER = IBU BAPA.
 
 Klien TypeScript: `src/sheetsBackend.ts` (fungsi sama seperti `firebase.ts` lama, ditambah
 `uploadEvidence`, `searchStudentsByName`, `setIdToken`).
