@@ -119,7 +119,7 @@ export const SettingsDataView: React.FC<SettingsDataViewProps> = ({
               <Cloud className="w-4 h-4" />
             </div>
             <h3 className="font-extrabold text-sm sm:text-base text-white tracking-tight">
-              Penyegerakan Awan Komuniti (Google Cloud Firestore)
+              Pangkalan Data Google Sheet Sekolah
             </h3>
             <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 text-[10px] font-black px-2.5 py-0.5 rounded-full flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
@@ -127,7 +127,7 @@ export const SettingsDataView: React.FC<SettingsDataViewProps> = ({
             </span>
           </div>
           <p className="text-xs text-indigo-200/80 leading-relaxed">
-            Sistem ini dihubungkan ke pangkalan data Google Cloud Firestore. Setiap penandaan kehadiran, pelantikan AJK murid, rekod pencapaian, dan laporan yang diisi oleh mana-mana guru disegerakkan secara langsung dalam masa nyata untuk seluruh warga sekolah.
+            Semua data app disimpan dalam Google Sheet "PANGKALAN DATA KOKURIKULUM" dan sijil murid dalam folder Drive BUKTI KOKURIKULUM. Setiap kehadiran, pencapaian dan laporan yang diisi oleh guru ditulis terus ke Sheet, dan app membaca semula data setiap minit.
           </p>
         </div>
 
