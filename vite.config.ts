@@ -12,6 +12,8 @@ export default defineConfig(() => {
       },
     },
     server: {
+      // Endpoint AI (/api) dijalankan oleh server.ts (npm run dev:server)
+      proxy: { '/api': 'http://localhost:8080' },
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modifyâfile watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',

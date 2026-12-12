@@ -120,6 +120,16 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
           </button>
         </div>
 
+        {/* Portal Ibu Bapa (halaman berasingan) */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <a href="#/semakan" onClick={onClose} className="p-3 rounded-2xl border border-violet-200 bg-violet-50 text-violet-800 text-xs font-black text-center">
+            Semakan Penyelaras
+          </a>
+          <a href="#/ibubapa" onClick={onClose} className="p-3 rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-black text-center">
+            Portal Ibu Bapa
+          </a>
+        </div>
+
         {/* Menu Grid */}
         <div className="space-y-2.5">
           {moreItems.map((item) => {
