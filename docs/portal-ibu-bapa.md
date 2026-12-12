@@ -57,7 +57,7 @@ Logik ada dalam `src/parentPortal/logic.ts` (diuji: `npm test`).
    Apps Script: tambah fail `SemakanAI.gs` (salin dari repo), kemudian
    **Project Settings > Script Properties** tambah `GEMINI_API_KEY` (dan pilihan
    `GEMINI_MODEL`). Deploy > Manage deployments > Edit > New version.
-5. **GitHub Pages**: Settings > Pages > Source = **GitHub Actions**. Settings >
+5. **GitHub Pages**: Settings > Pages > Source = **Deploy from a branch**, branch **gh-pages**, folder **/ (root)**. Settings >
    Secrets and variables > Actions > **Variables**: `VITE_APPS_SCRIPT_URL`. Setiap push ke `main` membina dan menerbitkan app ke
    `https://akmalhakim-96.github.io/kokurikulum-sekolah-tinta/`.
 6. **Domain sendiri (pilihan)**:
