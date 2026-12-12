@@ -3,15 +3,15 @@
  * Rujuk apps-script/README.md bahagian 5 untuk API.
  */
 import { getBackendUrl } from '../sheetsBackend';
-import type { AchievementRow, DocumentAnalysis, ParentLinkRow } from './types';
-import { currentIdToken } from './googleAuth';
+import type { AchievementRow, DocumentAnalysis } from './types';
+import { currentToken, Session, SessionKind, SessionStudent, setSession } from './session';
 
 export type Role = 'admin' | 'guru' | 'ibubapa' | 'open' | 'none';
 
-async function callApi<T = any>(action: string, body: Record<string, unknown> = {}): Promise<T> {
+async function callApi<T = any>(kind: SessionKind, action: string, body: Record<string, unknown> = {}): Promise<T> {
   const url = getBackendUrl();
   if (!url) throw new Error('Sistem belum disambungkan ke Google Sheet. Sila hubungi pihak sekolah.');
-  const idToken = currentIdToken();
+  const idToken = currentToken(kind);
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -23,37 +23,45 @@ async function callApi<T = any>(action: string, body: Record<string, unknown> = 
   return json as T;
 }
 
+// ---------- Log masuk ----------
+
+/** Ibu bapa: sahkan No. KP / MyKid anak. Jika sudah log masuk, anak ini ditambah ke sesi. */
+export async function loginParent(studentId: string, ic: string): Promise<Session> {
+  const r = await callApi<{ token: string; exp: number; students: SessionStudent[] }>('parent', 'loginParent', {
+    studentId,
+    ic,
+    token: currentToken('parent'),
+  });
+  const s: Session = { kind: 'parent', token: r.token, exp: r.exp, students: r.students || [] };
+  setSession('parent', s);
+  return s;
+}
+
+export async function loginCoordinator(password: string): Promise<Session> {
+  const r = await callApi<{ token: string; exp: number }>('coord', 'loginCoordinator', { password });
+  const s: Session = { kind: 'coord', token: r.token, exp: r.exp, students: [] };
+  setSession('coord', s);
+  return s;
+}
+
 // ---------- Ibu bapa ----------
 
-export interface ParentLinkStatus {
-  studentId: string;
-  studentName: string;
-  kelas: string;
-  relation: string;
-  status: string; // MENUNGGU PENGESAHAN | AKTIF | DITOLAK
-  registeredAt?: string;
-}
+export type AchievementRowList = AchievementRow[];
 
 export interface ParentData {
   role: Role;
-  email: string;
-  children: { id: string; name: string; kelas: string; tahap?: string }[];
-  links: ParentLinkStatus[];
-  achievements: AchievementRow[];
+  children: SessionStudent[];
+  achievements: AchievementRowList;
 }
 
 export async function getParentData(): Promise<ParentData> {
-  const r = await callApi<ParentData>('getParentData');
-  return { ...r, children: r.children || [], links: r.links || [], achievements: r.achievements || [] };
+  const r = await callApi<ParentData>('parent', 'getParentData');
+  return { ...r, children: r.children || [], achievements: r.achievements || [] };
 }
 
 export async function searchStudents(q: string): Promise<{ id: string; name: string; kelas: string }[]> {
-  const r = await callApi<{ results: { id: string; name: string; kelas: string }[] }>('searchStudents', { q });
+  const r = await callApi<{ results: { id: string; name: string; kelas: string }[] }>('parent', 'searchStudents', { q });
   return r.results || [];
-}
-
-export async function registerParent(p: { studentId: string; parentName: string; relation: string; phone: string }) {
-  await callApi('registerParent', p);
 }
 
 export interface UploadDoc {
@@ -62,11 +70,13 @@ export interface UploadDoc {
   mimeType: string;
 }
 
-export async function submitParentAchievement(row: AchievementRow, certificate: UploadDoc, letter: UploadDoc) {
-  return callApi<{ id: string; certificateUrl: string; letterUrl: string }>('submitParentAchievement', {
+/** submittedBy: "Nama (HUBUNGAN, telefon)" untuk lajur DIHANTAR OLEH. */
+export async function submitParentAchievement(row: AchievementRow, certificate: UploadDoc, letter: UploadDoc, submittedBy: string) {
+  return callApi<{ id: string; certificateUrl: string; letterUrl: string }>('parent', 'submitParentAchievement', {
     row,
     certificate,
     letter,
+    submittedBy,
   });
 }
 
@@ -78,7 +88,7 @@ export async function analyseDocuments(p: {
   certificate: UploadDoc;
   letter: UploadDoc;
 }): Promise<DocumentAnalysis> {
-  const r = await callApi<{ analysis: DocumentAnalysis }>('analyseDocuments', {
+  const r = await callApi<{ analysis: DocumentAnalysis }>('parent', 'analyseDocuments', {
     studentId: p.studentId,
     studentName: p.studentName,
     activityName: p.activityName,
@@ -91,33 +101,18 @@ export async function analyseDocuments(p: {
 // ---------- Penyelaras ----------
 
 export async function whoami(): Promise<{ role: Role; email: string }> {
-  return callApi('whoami');
+  return callApi('coord', 'whoami');
 }
 
-export interface ReviewData {
-  links: ParentLinkRow[];
-  submissions: AchievementRow[];
-}
-
-export async function getReviewData(): Promise<ReviewData> {
-  const r = await callApi<{ data: Record<string, any[]> }>('getAll');
-  return {
-    links: (r.data['IBU BAPA'] || []) as ParentLinkRow[],
-    submissions: ((r.data['PENCAPAIAN'] || []) as AchievementRow[]).filter(
-      (a) => String(a['SUMBER'] || '').toUpperCase() === 'IBU BAPA',
-    ),
-  };
-}
-
-export async function setLinkStatus(link: ParentLinkRow, status: 'AKTIF' | 'DITOLAK') {
-  await callApi('upsertRows', {
-    tab: 'IBU BAPA',
-    rows: [{ 'EMEL IBU BAPA': link['EMEL IBU BAPA'], 'ID MURID': link['ID MURID'], 'STATUS AKAUN': status }],
-  });
+export async function getReviewData(): Promise<AchievementRow[]> {
+  const r = await callApi<{ data: Record<string, any[]> }>('coord', 'getAll');
+  return ((r.data['PENCAPAIAN'] || []) as AchievementRow[]).filter(
+    (a) => String(a['SUMBER'] || '').toUpperCase() === 'IBU BAPA',
+  );
 }
 
 export async function updateAchievementRow(row: AchievementRow) {
-  await callApi('upsertRows', { tab: 'PENCAPAIAN', keys: ['ID BUKTI'], rows: [row] });
+  await callApi('coord', 'upsertRows', { tab: 'PENCAPAIAN', keys: ['ID BUKTI'], rows: [row] });
 }
 
 export async function reviewAchievement(p: {
@@ -127,5 +122,5 @@ export async function reviewAchievement(p: {
   category?: string;
   note?: string;
 }) {
-  await callApi('reviewAchievement', p);
+  await callApi('coord', 'reviewAchievement', p);
 }

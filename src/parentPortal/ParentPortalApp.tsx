@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, FileText, Plus, RefreshCw, Search, Trophy, Upload, UserPlus } from 'lucide-react';
+import { CheckCircle2, FileText, KeyRound, Plus, RefreshCw, Search, Trophy, Upload, UserPlus } from 'lucide-react';
 import { compressAndResizeImage } from '../utils/imageCompressor';
 import type { AchievementPlace, EventLevel } from '../types';
 import type { DocumentAnalysis, ParentClaim, PajskParticipationType, ReviewSuggestion } from './types';
@@ -17,47 +17,57 @@ import {
   validateSubmissionInput,
 } from './logic';
 import {
-  ParentData,
+  AchievementRowList,
   UploadDoc,
   analyseDocuments,
   getParentData,
-  registerParent,
+  loginParent,
   searchStudents,
   submitParentAchievement,
 } from './parentBackend';
-import { GoogleUser, useGoogleUser } from './googleAuth';
-import { Field, PortalShell, SignInCard, StatusBadge, inputCls } from './PortalShell';
+import { SessionStudent, useSession } from './session';
+import { Field, PortalShell, StatusBadge, inputCls } from './PortalShell';
 
-type Child = ParentData['children'][number];
+type Child = SessionStudent;
 
 export const ParentPortalApp: React.FC = () => {
-  const user = useGoogleUser();
+  const session = useSession('parent');
   return (
-    <PortalShell title="Portal Ibu Bapa" subtitle="Hantar pencapaian luar sekolah anak untuk rekod kokurikulum (PAJSK)" user={user}>
-      {!user ? (
-        <SignInCard
-          heading="Log masuk ibu bapa / penjaga"
-          note="Log masuk dengan akaun Google, kemudian cari nama anak anda untuk dipautkan. Penyelaras Kokurikulum akan mengesahkan pautan itu."
-        />
+    <PortalShell
+      title="Portal Ibu Bapa"
+      subtitle="Hantar pencapaian luar sekolah anak untuk rekod kokurikulum (PAJSK)"
+      signedIn={session ? 'parent' : null}
+    >
+      {!session ? (
+        <div className="max-w-md mx-auto bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-4">
+          <div className="text-center">
+            <h2 className="font-black text-lg">Log masuk ibu bapa / penjaga</h2>
+            <p className="text-sm text-slate-500 mt-1">
+              Cari nama anak anda, kemudian taip No. MyKid / kad pengenalan anak untuk pengesahan.
+            </p>
+          </div>
+          <ChildLogin />
+        </div>
       ) : (
-        <ParentHome user={user} />
+        <ParentHome students={session.students} />
       )}
     </PortalShell>
   );
 };
 
-const ParentHome: React.FC<{ user: GoogleUser }> = ({ user }) => {
-  const [data, setData] = useState<ParentData | null>(null);
+const ParentHome: React.FC<{ students: Child[] }> = ({ students }) => {
+  const [achievements, setAchievements] = useState<AchievementRowList>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [showLinkForm, setShowLinkForm] = useState(false);
+  const [showAdd, setShowAdd] = useState(false);
   const [submitFor, setSubmitFor] = useState<Child | null>(null);
+  const idsKey = students.map((s) => s.id).join(',');
 
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      setData(await getParentData());
+      setAchievements((await getParentData()).achievements);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -67,7 +77,7 @@ const ParentHome: React.FC<{ user: GoogleUser }> = ({ user }) => {
 
   useEffect(() => {
     load();
-  }, [load, user.email]);
+  }, [load, idsKey]);
 
   if (submitFor) {
     return (
@@ -81,20 +91,13 @@ const ParentHome: React.FC<{ user: GoogleUser }> = ({ user }) => {
     );
   }
 
-  const children = data?.children || [];
-  const links = data?.links?.length
-    ? data.links
-    : children.map((c) => ({ studentId: c.id, studentName: c.name, kelas: c.kelas, relation: '', status: 'AKTIF' }));
-  const subs = [...(data?.achievements || [])]
+  const subs = [...achievements]
     .filter((a) => String(a['SUMBER'] || '').toUpperCase() === 'IBU BAPA')
     .sort((a, b) => String(b['MASA HANTAR'] || '').localeCompare(String(a['MASA HANTAR'] || '')));
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between text-xs text-slate-500">
-        <span>
-          Log masuk sebagai <b>{user.email}</b>
-        </span>
+      <div className="flex items-center justify-end text-xs text-slate-500">
         <button onClick={load} className="flex items-center gap-1 font-bold text-blue-600">
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Muat semula
         </button>
@@ -104,50 +107,32 @@ const ParentHome: React.FC<{ user: GoogleUser }> = ({ user }) => {
       <section className="bg-white rounded-3xl border border-slate-200 p-5 space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="font-black">Anak saya</h2>
-          <button onClick={() => setShowLinkForm(!showLinkForm)} className="flex items-center gap-1.5 text-xs font-bold text-blue-600">
+          <button onClick={() => setShowAdd(!showAdd)} className="flex items-center gap-1.5 text-xs font-bold text-blue-600">
             <UserPlus className="w-4 h-4" /> Tambah anak
           </button>
         </div>
 
-        {showLinkForm && (
-          <LinkForm
-            user={user}
-            onDone={() => {
-              setShowLinkForm(false);
-              load();
-            }}
-          />
-        )}
-
-        {!loading && links.length === 0 && !showLinkForm && (
-          <p className="text-sm text-slate-500">Belum ada anak dipautkan. Tekan "Tambah anak" untuk bermula.</p>
+        {showAdd && (
+          <div className="bg-slate-50 rounded-2xl p-4">
+            <ChildLogin onDone={() => setShowAdd(false)} />
+          </div>
         )}
 
         <ul className="divide-y divide-slate-100">
-          {links.map((l) => {
-            const child = children.find((c) => String(c.id) === String(l.studentId));
-            const status = String(l.status || '').toUpperCase();
-            return (
-              <li key={String(l.studentId)} className="py-3 flex flex-wrap items-center gap-3">
-                <div className="flex-1 min-w-[12rem]">
-                  <p className="font-bold text-sm">{l.studentName}</p>
-                  <p className="text-xs text-slate-500">{[l.kelas, l.relation].filter(Boolean).join(' · ')}</p>
-                  {status.startsWith('MENUNGGU') && (
-                    <p className="text-[11px] text-amber-700 mt-0.5">Penyelaras Kokurikulum akan mengesahkan pautan ini.</p>
-                  )}
-                </div>
-                <StatusBadge status={status} />
-                {status === 'AKTIF' && child && (
-                  <button
-                    onClick={() => setSubmitFor(child)}
-                    className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3 py-2 rounded-xl"
-                  >
-                    <Plus className="w-4 h-4" /> Hantar pencapaian
-                  </button>
-                )}
-              </li>
-            );
-          })}
+          {students.map((c) => (
+            <li key={String(c.id)} className="py-3 flex flex-wrap items-center gap-3">
+              <div className="flex-1 min-w-[12rem]">
+                <p className="font-bold text-sm">{c.name}</p>
+                <p className="text-xs text-slate-500">{c.kelas}</p>
+              </div>
+              <button
+                onClick={() => setSubmitFor(c)}
+                className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3 py-2 rounded-xl"
+              >
+                <Plus className="w-4 h-4" /> Hantar pencapaian
+              </button>
+            </li>
+          ))}
         </ul>
       </section>
 
@@ -156,9 +141,7 @@ const ParentHome: React.FC<{ user: GoogleUser }> = ({ user }) => {
           <Trophy className="w-4 h-4 text-amber-500" /> Pencapaian yang dihantar
         </h2>
         {subs.length === 0 ? (
-          <p className="text-sm text-slate-500">
-            {children.length ? 'Belum ada penghantaran.' : 'Anda boleh menghantar pencapaian selepas pautan anak disahkan.'}
-          </p>
+          <p className="text-sm text-slate-500">Belum ada penghantaran.</p>
         ) : (
           <ul className="divide-y divide-slate-100">
             {subs.map((s) => {
@@ -194,15 +177,14 @@ const ParentHome: React.FC<{ user: GoogleUser }> = ({ user }) => {
 
 type StudentHit = { id: string; name: string; kelas: string };
 
-const LinkForm: React.FC<{ user: GoogleUser; onDone: () => void }> = ({ user, onDone }) => {
-  const [parentName, setParentName] = useState(user.name || '');
-  const [phone, setPhone] = useState('');
-  const [relation, setRelation] = useState('');
+/** Cari nama anak, pilih, taip No. MyKid / KP anak. Berjaya = anak ditambah ke sesi. */
+const ChildLogin: React.FC<{ onDone?: () => void }> = ({ onDone }) => {
   const [q, setQ] = useState('');
   const [results, setResults] = useState<StudentHit[]>([]);
   const [searching, setSearching] = useState(false);
   const [picked, setPicked] = useState<StudentHit | null>(null);
-  const [errors, setErrors] = useState<string[]>([]);
+  const [ic, setIc] = useState('');
+  const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -215,7 +197,7 @@ const LinkForm: React.FC<{ user: GoogleUser; onDone: () => void }> = ({ user, on
       try {
         setResults(await searchStudents(q.trim()));
       } catch (e) {
-        setErrors([(e as Error).message]);
+        setError((e as Error).message);
       } finally {
         setSearching(false);
       }
@@ -225,90 +207,88 @@ const LinkForm: React.FC<{ user: GoogleUser; onDone: () => void }> = ({ user, on
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const errs = validateRegistration({ studentId: picked?.id || '', parentName, relation });
-    setErrors(errs);
-    if (errs.length || !picked) return;
+    if (!picked) return setError('Sila cari dan pilih nama anak daripada senarai.');
+    if (ic.replace(/\D/g, '').length < 12) return setError('No. MyKid / KP mesti 12 digit.');
     setBusy(true);
+    setError('');
     try {
-      await registerParent({ studentId: picked.id, parentName: parentName.trim(), relation, phone: phone.trim() });
-      onDone();
+      await loginParent(picked.id, ic);
+      setPicked(null);
+      setQ('');
+      setIc('');
+      onDone?.();
     } catch (e2) {
-      setErrors([(e2 as Error).message || 'Gagal menghantar permohonan.']);
+      setError((e2 as Error).message || 'Gagal mengesahkan.');
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <form onSubmit={submit} className="bg-slate-50 rounded-2xl p-4 grid sm:grid-cols-2 gap-3">
-      <div className="sm:col-span-2">
-        <Field label="Cari nama anak" hint="Taip sekurang-kurangnya 3 huruf, kemudian pilih daripada senarai">
-          {picked ? (
-            <div className="flex items-center justify-between bg-white border border-emerald-300 rounded-xl px-3 py-2 text-sm">
-              <span>
-                <b>{picked.name}</b> · {picked.kelas}
-              </span>
-              <button
-                type="button"
-                className="text-xs font-bold text-blue-600"
-                onClick={() => {
-                  setPicked(null);
-                  setQ('');
-                }}
-              >
-                Tukar
-              </button>
-            </div>
-          ) : (
-            <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-              <input className={`${inputCls} pl-9`} value={q} onChange={(e) => setQ(e.target.value)} placeholder="cth. Ahmad Danial" />
-            </div>
-          )}
-        </Field>
-        {!picked && q.trim().length >= 3 && (
-          <ul className="mt-1 bg-white border border-slate-200 rounded-xl divide-y divide-slate-100 max-h-56 overflow-y-auto">
-            {searching && <li className="px-3 py-2 text-xs text-slate-400">Mencari...</li>}
-            {!searching && results.length === 0 && (
-              <li className="px-3 py-2 text-xs text-slate-500">Tiada nama sepadan. Semak ejaan atau hubungi guru kelas.</li>
-            )}
-            {results.map((r) => (
-              <li key={r.id}>
-                <button type="button" onClick={() => setPicked(r)} className="w-full text-left px-3 py-2 text-sm hover:bg-blue-50">
-                  {r.name} <span className="text-slate-500">· {r.kelas}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+    <form onSubmit={submit} className="space-y-3">
+      <Field label="Nama anak" hint={picked ? undefined : 'Taip sekurang-kurangnya 3 huruf, kemudian pilih daripada senarai'}>
+        {picked ? (
+          <div className="flex items-center justify-between bg-white border border-emerald-300 rounded-xl px-3 py-2 text-sm">
+            <span>
+              <b>{picked.name}</b> · {picked.kelas}
+            </span>
+            <button
+              type="button"
+              className="text-xs font-bold text-blue-600"
+              onClick={() => {
+                setPicked(null);
+                setQ('');
+              }}
+            >
+              Tukar
+            </button>
+          </div>
+        ) : (
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+            <input className={`${inputCls} pl-9`} value={q} onChange={(e) => setQ(e.target.value)} placeholder="cth. Ahmad Danial" />
+          </div>
         )}
-      </div>
-      <Field label="Nama anda">
-        <input className={inputCls} value={parentName} onChange={(e) => setParentName(e.target.value)} />
       </Field>
-      <Field label="Hubungan">
-        <select className={inputCls} value={relation} onChange={(e) => setRelation(e.target.value)}>
-          <option value="">Pilih...</option>
-          <option>BAPA</option>
-          <option>IBU</option>
-          <option>PENJAGA</option>
-        </select>
-      </Field>
-      <Field label="No. telefon (pilihan)">
-        <input className={inputCls} value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" />
-      </Field>
-      {errors.length > 0 && (
-        <ul className="sm:col-span-2 text-xs text-rose-700 bg-rose-50 rounded-xl px-3 py-2 list-disc list-inside">
-          {errors.map((e) => (
-            <li key={e}>{e}</li>
+      {!picked && q.trim().length >= 3 && (
+        <ul className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100 max-h-56 overflow-y-auto">
+          {searching && <li className="px-3 py-2 text-xs text-slate-400">Mencari...</li>}
+          {!searching && results.length === 0 && (
+            <li className="px-3 py-2 text-xs text-slate-500">Tiada nama sepadan. Semak ejaan atau hubungi guru kelas.</li>
+          )}
+          {results.map((r) => (
+            <li key={r.id}>
+              <button type="button" onClick={() => setPicked(r)} className="w-full text-left px-3 py-2 text-sm hover:bg-blue-50">
+                {r.name} <span className="text-slate-500">· {r.kelas}</span>
+              </button>
+            </li>
           ))}
         </ul>
       )}
-      <div className="sm:col-span-2 flex gap-2 justify-end">
-        <button type="button" onClick={onDone} className="text-xs font-bold px-3 py-2 rounded-xl text-slate-600">
-          Batal
-        </button>
-        <button disabled={busy} className="bg-blue-600 text-white text-xs font-bold px-4 py-2 rounded-xl disabled:opacity-50">
-          {busy ? 'Menghantar...' : 'Hantar untuk pengesahan'}
+      {picked && (
+        <Field label="No. MyKid / kad pengenalan anak" hint="12 digit, dengan atau tanpa tanda -">
+          <input
+            className={inputCls}
+            value={ic}
+            onChange={(e) => setIc(e.target.value)}
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="cth. 150101-10-1234"
+          />
+        </Field>
+      )}
+      {error && <p className="text-xs text-rose-700 bg-rose-50 rounded-xl px-3 py-2">{error}</p>}
+      <div className="flex gap-2 justify-end">
+        {onDone && (
+          <button type="button" onClick={onDone} className="text-xs font-bold px-3 py-2 rounded-xl text-slate-600">
+            Batal
+          </button>
+        )}
+        <button
+          disabled={busy || !picked}
+          className="flex items-center gap-1.5 bg-blue-600 text-white text-sm font-bold px-4 py-2 rounded-xl disabled:opacity-50"
+        >
+          <KeyRound className="w-4 h-4" /> {busy ? 'Menyemak...' : 'Sahkan'}
         </button>
       </div>
     </form>
@@ -379,6 +359,9 @@ const SubmissionForm: React.FC<{ child: Child; onDone: () => void }> = ({ child,
   const [achievement, setAchievement] = useState<AchievementPlace>('Penyertaan Sahaja');
   const [awardText, setAwardText] = useState('');
   const [description, setDescription] = useState('');
+  const [parentName, setParentName] = useState(() => localStorage.getItem('tinta_nama_ibubapa') || '');
+  const [relation, setRelation] = useState(() => localStorage.getItem('tinta_hubungan_ibubapa') || '');
+  const [phone, setPhone] = useState(() => localStorage.getItem('tinta_telefon_ibubapa') || '');
   const [sijil, setSijil] = useState<PickedDoc | null>(null);
   const [surat, setSurat] = useState<PickedDoc | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
@@ -404,7 +387,7 @@ const SubmissionForm: React.FC<{ child: Child; onDone: () => void }> = ({ child,
     const errs = validateSubmissionInput(
       { activityName, organizer, eventDate, participationLevel, participationType, achievement, hasCertificate: !!sijil, hasLetter: !!surat },
       today,
-    );
+    ).concat(validateRegistration({ studentId: String(child.id), parentName, relation }));
     setErrors(errs);
     if (errs.length || !sijil || !surat) return;
 
@@ -442,7 +425,15 @@ const SubmissionForm: React.FC<{ child: Child; onDone: () => void }> = ({ child,
     setBusy('save');
     try {
       const strip = (d: PickedDoc): UploadDoc => ({ base64: d.base64, fileName: d.fileName, mimeType: d.mimeType });
-      await submitParentAchievement(buildSubmissionRow(claim, ai), strip(sijil), strip(surat));
+      const by = `${parentName.trim()} (${relation}${phone.trim() ? ', ' + phone.trim() : ''})`;
+      await submitParentAchievement(buildSubmissionRow(claim, ai), strip(sijil), strip(surat), by);
+      try {
+        localStorage.setItem('tinta_nama_ibubapa', parentName.trim());
+        localStorage.setItem('tinta_hubungan_ibubapa', relation);
+        localStorage.setItem('tinta_telefon_ibubapa', phone.trim());
+      } catch {
+        // abaikan
+      }
       setDone(true);
     } catch (err) {
       setErrors([(err as Error).message || 'Gagal menghantar. Sila cuba lagi.']);
@@ -515,6 +506,20 @@ const SubmissionForm: React.FC<{ child: Child; onDone: () => void }> = ({ child,
         </Field>
         <Field label="Keterangan ringkas (pilihan)">
           <input className={inputCls} value={description} onChange={(e) => setDescription(e.target.value)} />
+        </Field>
+        <Field label="Nama anda (ibu bapa / penjaga)">
+          <input className={inputCls} value={parentName} onChange={(e) => setParentName(e.target.value)} />
+        </Field>
+        <Field label="Hubungan dengan anak">
+          <select className={inputCls} value={relation} onChange={(e) => setRelation(e.target.value)}>
+            <option value="">Pilih...</option>
+            <option>BAPA</option>
+            <option>IBU</option>
+            <option>PENJAGA</option>
+          </select>
+        </Field>
+        <Field label="No. telefon (pilihan)">
+          <input className={inputCls} value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" />
         </Field>
       </div>
 

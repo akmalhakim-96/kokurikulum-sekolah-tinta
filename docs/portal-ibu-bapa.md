@@ -2,23 +2,25 @@
 
 Ibu bapa menghantar pencapaian luar sekolah anak (sijil + surat PAJSK). Hanya
 Penyelaras Kokurikulum boleh menyemak, menetapkan kategori dan meluluskan.
-Semua data disimpan dalam Google Sheet (tab **IBU BAPA** dan **PENCAPAIAN**) dan
+Semua data disimpan dalam Google Sheet (tab **PENCAPAIAN**) dan
 fail bukti dalam Google Drive melalui Apps Script (lihat `apps-script/README.md`).
 
 ## Halaman
 
 | Alamat | Untuk |
 | --- | --- |
-| `/#/ibubapa` | Ibu bapa: log masuk Google, cari nama anak, hantar pencapaian |
-| `/#/semakan` | Penyelaras Kokurikulum: sahkan pautan anak, semak & lulus pencapaian |
+| `/#/ibubapa` | Ibu bapa: cari nama anak, sahkan dengan No. MyKid anak, hantar pencapaian |
+| `/#/semakan` | Penyelaras Kokurikulum (kata laluan): semak & lulus pencapaian |
 
 Pautan kedua-dua halaman ada di menu sisi app guru (bahagian "Portal Ibu Bapa").
 
 ## Aliran
 
-1. Ibu bapa log masuk dengan Google, cari nama anak (`searchStudents`) dan mohon
-   pautan (`registerParent`). Baris IBU BAPA: STATUS AKAUN = MENUNGGU PENGESAHAN.
-2. Penyelaras sahkan atau tolak pautan (STATUS AKAUN = AKTIF / DITOLAK).
+1. Ibu bapa cari nama anak (`searchStudents`) dan taip No. MyKid / KP anak
+   (`loginParent`, disemak dengan lajur MURID `NO. KP / MYKID`). Tiada pendaftaran
+   atau kelulusan pautan. Boleh tambah beberapa anak. 5 cubaan salah = dikunci 30 minit.
+2. Tiada log masuk Google dan tiada Google Cloud. Sesi = token bertandatangan oleh
+   Apps Script (`apps-script/LogMasuk.gs`).
 3. Ibu bapa isi borang dan muat naik **sijil** + **surat PAJSK**. Sebelum disimpan,
    Apps Script (`apps-script/SemakanAI.gs`, Gemini) membaca kedua-dua dokumen: tajuk program, peringkat,
    kedudukan, dan kenyataan dikira / tidak dikira. Sistem menyemak tajuk sijil sama
@@ -47,18 +49,16 @@ Logik ada dalam `src/parentPortal/logic.ts` (diuji: `npm test`).
 ## Persediaan (sekali sahaja)
 
 1. Pasang Apps Script dan sambungkan app (`apps-script/README.md`).
-2. **Log Masuk Google**: cipta OAuth Client ID (Web application) di Google Cloud
-   Console, tambah alamat app sebagai *Authorized JavaScript origin*. Tampal
-   Client ID ke TETAPAN **GOOGLE CLIENT ID** dan ke `VITE_GOOGLE_CLIENT_ID`.
-3. **Penyelaras**: masukkan e-mel dalam TETAPAN **EMEL PENYELARAS (SEMAK HANTARAN
-   IBU BAPA)**.
+2. **Log masuk**: tambah fail `LogMasuk.gs` ke Apps Script. Pastikan lajur MURID
+   `NO. KP / MYKID` berisi No. MyKid setiap murid (ibu bapa guna nombor ini).
+3. **Penyelaras**: Apps Script > Project Settings > Script Properties, tambah
+   `PENYELARAS_PASSWORD` (sekurang-kurangnya 8 aksara). Guru tidak perlu log masuk.
 4. **AI (Gemini)**: dapatkan kunci di https://aistudio.google.com/apikey. Dalam
    Apps Script: tambah fail `SemakanAI.gs` (salin dari repo), kemudian
    **Project Settings > Script Properties** tambah `GEMINI_API_KEY` (dan pilihan
    `GEMINI_MODEL`). Deploy > Manage deployments > Edit > New version.
 5. **GitHub Pages**: Settings > Pages > Source = **GitHub Actions**. Settings >
-   Secrets and variables > Actions > **Variables**: `VITE_APPS_SCRIPT_URL` dan
-   `VITE_GOOGLE_CLIENT_ID`. Setiap push ke `main` membina dan menerbitkan app ke
+   Secrets and variables > Actions > **Variables**: `VITE_APPS_SCRIPT_URL`. Setiap push ke `main` membina dan menerbitkan app ke
    `https://akmalhakim-96.github.io/kokurikulum-sekolah-tinta/`.
 6. **Domain sendiri (pilihan)**:
    - Di pembekal domain, tambah rekod DNS. Untuk subdomain (cth. `koko.sekolah.com`):
@@ -68,11 +68,14 @@ Logik ada dalam `src/parentPortal/logic.ts` (diuji: `npm test`).
      **Enforce HTTPS**.
    - Tambah repo Variable `CUSTOM_DOMAIN` (nilai = domain itu) supaya app dibina di
      akar `/`, kemudian Actions > Deploy > Run workflow.
-   - Google Cloud Console > OAuth Client ID > Authorized JavaScript origins: tambah
-     `https://<domain>`.
 
 ## Had versi ini
 
 - Andaian AI hanya dibuat semasa ibu bapa menghantar (fail kemudian berada di
   Drive dan tidak dibaca semula).
 - Penyelaras perlu akses ke folder BUKTI KOKURIKULUM di Drive untuk membuka fail.
+- Sesiapa yang tahu nama dan No. MyKid seorang murid boleh menghantar bagi pihaknya.
+  Penyelaras tetap menyemak setiap hantaran, dan nama ibu bapa direkod dalam
+  DIHANTAR OLEH.
+- App guru tiada log masuk; sesiapa yang tahu URL Apps Script boleh membaca data
+  biasa (bukan No. KP) dan menulis data guru. Jangan sebarkan URL itu.

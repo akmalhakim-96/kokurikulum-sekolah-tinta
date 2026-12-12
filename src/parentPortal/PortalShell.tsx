@@ -1,13 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import { LogOut } from 'lucide-react';
-import { GoogleUser, getGoogleClientId, renderGoogleButton, signOutGoogle } from './googleAuth';
+import { SessionKind, signOut } from './session';
 
 export const PortalShell: React.FC<{
   title: string;
   subtitle: string;
-  user: GoogleUser | null;
+  signedIn: SessionKind | null;
   children: React.ReactNode;
-}> = ({ title, subtitle, user, children }) => (
+}> = ({ title, subtitle, signedIn, children }) => (
   <div className="min-h-screen bg-[#F8FAFC] text-slate-800 font-sans">
     <header className="bg-[#0B1528] text-white">
       <div className="max-w-4xl mx-auto px-4 py-4 flex items-center gap-3">
@@ -19,10 +19,9 @@ export const PortalShell: React.FC<{
           <h1 className="font-black text-base sm:text-lg leading-tight">{title}</h1>
           <p className="text-[11px] text-slate-300">{subtitle}</p>
         </div>
-        {user && (
+        {signedIn && (
           <button
-            onClick={() => signOutGoogle()}
-            title={user.email}
+            onClick={() => signOut(signedIn)}
             className="flex items-center gap-1.5 text-xs font-bold bg-white/10 hover:bg-white/20 px-3 py-2 rounded-xl"
           >
             <LogOut className="w-4 h-4" /> Log keluar
@@ -33,35 +32,6 @@ export const PortalShell: React.FC<{
     <main className="max-w-4xl mx-auto px-4 py-6">{children}</main>
   </div>
 );
-
-export const SignInCard: React.FC<{ heading: string; note: string }> = ({ heading, note }) => {
-  const ref = useRef<HTMLDivElement>(null);
-  const [err, setErr] = useState('');
-  const clientId = getGoogleClientId();
-
-  useEffect(() => {
-    if (!clientId || !ref.current) return;
-    renderGoogleButton(ref.current).catch((e) => setErr((e as Error).message));
-  }, [clientId]);
-
-  return (
-    <div className="max-w-md mx-auto bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-4 text-center">
-      <div>
-        <h2 className="font-black text-lg">{heading}</h2>
-        <p className="text-sm text-slate-500 mt-1">{note}</p>
-      </div>
-      {clientId ? (
-        <div ref={ref} className="flex justify-center min-h-[44px]" />
-      ) : (
-        <p className="text-sm bg-amber-50 text-amber-800 rounded-xl px-3 py-2">
-          Log masuk Google belum disediakan oleh pihak sekolah (VITE_GOOGLE_CLIENT_ID kosong).
-        </p>
-      )}
-      {err && <p className="text-sm bg-rose-50 text-rose-700 rounded-xl px-3 py-2">{err}</p>}
-      <p className="text-[11px] text-slate-400">Gunakan akaun Google (Gmail) anda.</p>
-    </div>
-  );
-};
 
 export const inputCls =
   'w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white disabled:bg-slate-50';

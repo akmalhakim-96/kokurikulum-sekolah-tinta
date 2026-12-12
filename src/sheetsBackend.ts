@@ -53,7 +53,7 @@ export function setBackendUrl(url: string) {
 }
 
 let idToken: string | null = null;
-/** Token Log Masuk Google (Google Identity Services). Wajib bila TETAPAN ada GOOGLE CLIENT ID. */
+/** Token sesi (apps-script/LogMasuk.gs). App guru tidak log masuk; token hanya untuk penyelaras. */
 export function setIdToken(token: string | null) {
   idToken = token;
   refreshSoon(0);
@@ -623,7 +623,7 @@ function dlsRows(d: DutyLivingSkillSession): Row[] {
 
 // ================================================================ API (sama seperti firebase.ts lama)
 
-/** Tiada log masuk tanpa nama lagi; identiti datang daripada Log Masuk Google (setIdToken). */
+/** App guru tidak perlu log masuk (mod terbuka Apps Script). */
 export async function ensureAnonymousAuth() {
   return;
 }

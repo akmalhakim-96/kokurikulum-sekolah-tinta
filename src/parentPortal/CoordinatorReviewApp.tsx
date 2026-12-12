@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ExternalLink, Link2, RefreshCw, Sparkles, Trophy, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ExternalLink, KeyRound, RefreshCw, Sparkles, Trophy, XCircle } from 'lucide-react';
 import type { AchievementPlace, CoCuCategory, EventLevel } from '../types';
-import type { AchievementRow, ParentLinkRow, PajskParticipationType } from './types';
+import type { AchievementRow, PajskParticipationType } from './types';
 import {
   ACHIEVEMENT_PLACES,
   ACHIEVEMENT_PLACE_LABELS,
@@ -13,59 +13,87 @@ import {
   isDriveUrl,
   parseStoredReview,
 } from './logic';
-import {
-  Role,
-  getReviewData,
-  reviewAchievement,
-  setLinkStatus,
-  updateAchievementRow,
-  whoami,
-} from './parentBackend';
-import { GoogleUser, useGoogleUser } from './googleAuth';
-import { Field, PortalShell, SignInCard, StatusBadge, inputCls } from './PortalShell';
+import { getReviewData, loginCoordinator, reviewAchievement, updateAchievementRow, whoami } from './parentBackend';
+import { signOut, useSession } from './session';
+import { Field, PortalShell, StatusBadge, inputCls } from './PortalShell';
 
 const CATEGORIES: CoCuCategory[] = ['Sukan & Permainan', 'Kelab & Persatuan', 'Unit Beruniform', 'Umum/Munasabah'];
 const PTYPES = PARTICIPATION_TYPES.map((p) => p.id);
 
 export const CoordinatorReviewApp: React.FC = () => {
-  const user = useGoogleUser();
-  const [role, setRole] = useState<Role | null>(null);
+  const session = useSession('coord');
+  const [ok, setOk] = useState<boolean | null>(null);
   const [err, setErr] = useState('');
 
   useEffect(() => {
-    setRole(null);
+    setOk(null);
     setErr('');
-    if (!user) return;
+    if (!session) return;
     whoami()
-      .then((r) => setRole(r.role))
+      .then((r) => {
+        if (r.role === 'admin') setOk(true);
+        else signOut('coord'); // token lama / kunci sesi ditukar
+      })
       .catch((e) => setErr((e as Error).message));
-  }, [user?.idToken]);
+  }, [session?.token]);
 
   return (
-    <PortalShell title="Semakan Penyelaras Kokurikulum" subtitle="Sahkan pautan ibu bapa dan luluskan pencapaian luar sekolah" user={user}>
-      {!user ? (
-        <SignInCard heading="Log masuk Penyelaras Kokurikulum" note="Hanya e-mel Penyelaras Kokurikulum yang didaftarkan dalam Sheet boleh menyemak dan meluluskan." />
+    <PortalShell
+      title="Semakan Penyelaras Kokurikulum"
+      subtitle="Luluskan pencapaian luar sekolah yang dihantar oleh ibu bapa"
+      signedIn={session ? 'coord' : null}
+    >
+      {!session ? (
+        <CoordinatorLogin />
       ) : err ? (
         <p className="max-w-md mx-auto bg-rose-50 text-rose-700 text-sm rounded-xl px-3 py-2">{err}</p>
-      ) : role === null ? (
+      ) : !ok ? (
         <p className="text-center text-sm text-slate-500">Menyemak akses...</p>
-      ) : role !== 'admin' && role !== 'open' ? (
-        <div className="max-w-md mx-auto bg-white border border-rose-200 rounded-3xl p-6 text-sm space-y-2">
-          <p className="font-black text-rose-700">Akses tidak dibenarkan</p>
-          <p className="text-slate-600">
-            Akaun <b>{user.email}</b> bukan Penyelaras Kokurikulum. Hanya penyelaras boleh menyemak dan meluluskan penghantaran ibu bapa.
-          </p>
-        </div>
       ) : (
-        <ReviewHome user={user} openMode={role === 'open'} />
+        <ReviewHome />
       )}
     </PortalShell>
   );
 };
 
-const ReviewHome: React.FC<{ user: GoogleUser; openMode: boolean }> = ({ user, openMode }) => {
-  const [tab, setTab] = useState<'pencapaian' | 'pautan' | 'sejarah'>('pencapaian');
-  const [links, setLinks] = useState<ParentLinkRow[]>([]);
+const CoordinatorLogin: React.FC = () => {
+  const [password, setPassword] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setErr('');
+    try {
+      await loginCoordinator(password);
+    } catch (e2) {
+      setErr((e2 as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form onSubmit={submit} className="max-w-md mx-auto bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-4">
+      <div className="text-center">
+        <h2 className="font-black text-lg">Log masuk Penyelaras Kokurikulum</h2>
+        <p className="text-sm text-slate-500 mt-1">Hanya penyelaras boleh menyemak dan meluluskan penghantaran ibu bapa.</p>
+      </div>
+      <Field label="Kata laluan penyelaras">
+        <input className={inputCls} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+      </Field>
+      {err && <p className="text-xs text-rose-700 bg-rose-50 rounded-xl px-3 py-2">{err}</p>}
+      <button
+        disabled={busy || !password}
+        className="w-full flex items-center justify-center gap-1.5 bg-blue-600 text-white text-sm font-bold px-4 py-2 rounded-xl disabled:opacity-50"
+      >
+        <KeyRound className="w-4 h-4" /> {busy ? 'Menyemak...' : 'Log masuk'}
+      </button>
+    </form>
+  );
+};
+
+const ReviewHome: React.FC = () => {
+  const [tab, setTab] = useState<'pencapaian' | 'sejarah'>('pencapaian');
   const [subs, setSubs] = useState<AchievementRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -76,8 +104,7 @@ const ReviewHome: React.FC<{ user: GoogleUser; openMode: boolean }> = ({ user, o
     setError('');
     try {
       const d = await getReviewData();
-      setLinks(d.links);
-      setSubs(d.submissions.sort((a, b) => String(b['MASA HANTAR'] || '').localeCompare(String(a['MASA HANTAR'] || ''))));
+      setSubs(d.sort((a, b) => String(b['MASA HANTAR'] || '').localeCompare(String(a['MASA HANTAR'] || ''))));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -92,7 +119,6 @@ const ReviewHome: React.FC<{ user: GoogleUser; openMode: boolean }> = ({ user, o
   const status = (r: AchievementRow) => String(r['STATUS SEMAKAN'] || 'MENUNGGU').toUpperCase();
   const pendingSubs = subs.filter((s) => status(s) === 'MENUNGGU');
   const history = subs.filter((s) => status(s) !== 'MENUNGGU');
-  const pendingLinks = links.filter((l) => String(l['STATUS AKAUN'] || '').toUpperCase().startsWith('MENUNGGU'));
 
   if (openSub) {
     return (
@@ -118,15 +144,9 @@ const ReviewHome: React.FC<{ user: GoogleUser; openMode: boolean }> = ({ user, o
 
   return (
     <div className="space-y-4">
-      {openMode && (
-        <p className="bg-amber-50 text-amber-800 text-xs rounded-xl px-3 py-2">
-          Sheet dalam mod terbuka (TETAPAN "GOOGLE CLIENT ID" kosong): sesiapa yang tahu alamat skrip boleh mengubah data. Sila tetapkan Client ID.
-        </p>
-      )}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex gap-2 flex-wrap">
           {tabBtn('pencapaian', 'Pencapaian menunggu', pendingSubs.length)}
-          {tabBtn('pautan', 'Pautan anak menunggu', pendingLinks.length)}
           {tabBtn('sejarah', 'Sejarah')}
         </div>
         <button onClick={load} className="flex items-center gap-1 text-xs font-bold text-blue-600">
@@ -137,15 +157,6 @@ const ReviewHome: React.FC<{ user: GoogleUser; openMode: boolean }> = ({ user, o
 
       {tab === 'pencapaian' && <SubmissionList subs={pendingSubs} empty="Tiada pencapaian menunggu semakan." onOpen={setOpenSub} />}
       {tab === 'sejarah' && <SubmissionList subs={history} empty="Belum ada sejarah semakan." onOpen={setOpenSub} />}
-      {tab === 'pautan' && (
-        <div className="space-y-3">
-          {pendingLinks.length === 0 && <p className="text-sm text-slate-500">Tiada permohonan pautan menunggu.</p>}
-          {pendingLinks.map((l) => (
-            <LinkReview key={`${l['EMEL IBU BAPA']}_${l['ID MURID']}`} link={l} onChanged={load} />
-          ))}
-        </div>
-      )}
-      <p className="text-[11px] text-slate-400 text-center">Log masuk sebagai {user.email}</p>
     </div>
   );
 };
@@ -182,51 +193,6 @@ const SubmissionList: React.FC<{ subs: AchievementRow[]; empty: string; onOpen: 
       })}
     </ul>
   );
-
-const LinkReview: React.FC<{ link: ParentLinkRow; onChanged: () => void }> = ({ link, onChanged }) => {
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-
-  const act = async (status: 'AKTIF' | 'DITOLAK') => {
-    setBusy(true);
-    setErr('');
-    try {
-      await setLinkStatus(link, status);
-      onChanged();
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="bg-white rounded-3xl border border-slate-200 p-5 space-y-3">
-      <div className="flex items-start gap-3">
-        <Link2 className="w-4 h-4 text-blue-600 mt-1" />
-        <div className="flex-1 text-sm">
-          <p className="font-bold">
-            {link['NAMA IBU / BAPA / PENJAGA'] || link['EMEL IBU BAPA']} ({link['HUBUNGAN'] || '-'}) → {link['NAMA MURID']} · {link['KELAS']}
-          </p>
-          <p className="text-xs text-slate-500">
-            {link['EMEL IBU BAPA']}
-            {link['NO TELEFON'] ? ` · ${link['NO TELEFON']}` : ''} · ID murid {link['ID MURID']}
-          </p>
-          <p className="text-[11px] text-slate-500 mt-1">Pastikan e-mel dan nama ini memang ibu bapa / penjaga murid tersebut sebelum mengesahkan.</p>
-        </div>
-      </div>
-      {err && <p className="text-xs text-rose-700">{err}</p>}
-      <div className="flex gap-2 justify-end">
-        <button disabled={busy} onClick={() => act('DITOLAK')} className="flex items-center gap-1 text-xs font-bold px-3 py-2 rounded-xl border border-rose-200 text-rose-700">
-          <XCircle className="w-4 h-4" /> Tolak
-        </button>
-        <button disabled={busy} onClick={() => act('AKTIF')} className="flex items-center gap-1 text-xs font-bold px-3 py-2 rounded-xl bg-emerald-600 text-white">
-          <CheckCircle2 className="w-4 h-4" /> Sahkan pautan
-        </button>
-      </div>
-    </div>
-  );
-};
 
 const DriveLink: React.FC<{ label: string; url: unknown }> = ({ label, url }) => {
   const u = String(url || '');

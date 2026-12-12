@@ -79,21 +79,28 @@ function doPost(e) {
 
 function handle_(b) {
   var who = identify_(b.idToken);
-  var user = who.email || b.user || 'app';
+  var user = who.role === 'ibubapa' ? 'IBU BAPA' : (who.email || b.user || 'app');
   if (READ_ACTIONS.indexOf(b.action) >= 0) return read_(who, b.action, b);
   if (b.action === 'submitParentAchievement') {
     requireParentOf_(who, (b.row || {})['ID MURID']);
-    return submitParentAchievement_(user, b);
+    var by = String(b.submittedBy || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 150);
+    return submitParentAchievement_(who.role === 'ibubapa' ? 'IBU BAPA: ' + (by || '-') : user, b);
   }
-  if (b.action === 'registerParent') return registerParent_(who, b);
+  if (b.action === 'loginParent') return loginParent_(b);
+  if (b.action === 'loginCoordinator') return loginCoordinator_(b);
   if (b.action === 'reviewAchievement') {
-    requireRole_(who, ['admin']);
+    requireAdmin_(who);
     return reviewAchievement_(user, b);
   }
   // Semua tindakan tulis lain: guru atau admin sahaja.
   requireRole_(who, ['admin', 'guru']);
-  if (b.action === 'upsertRows' && b.tab === 'PENCAPAIAN' && who.role !== 'admin' && who.role !== 'open') {
-    guardParentRows_(b.rows || []);
+  if (who.role === 'ibubapa') throw new Error('Tiada kebenaran.');
+  if ((b.action === 'upsertRows' || b.action === 'deleteRows') && b.tab === 'PENCAPAIAN' && who.role !== 'admin') {
+    guardParentRows_(b.action === 'deleteRows' ? (b.match || []) : (b.rows || []));
+  }
+  if (b.action === 'upsertRows' && b.tab === 'MURID' && who.role !== 'admin') {
+    // App guru tidak menerima No. KP; jangan padam No. KP sedia ada bila baris murid disimpan.
+    (b.rows || []).forEach(function (r) { if (!String(r[IC_COLUMN] || '').trim()) delete r[IC_COLUMN]; });
   }
   if ((b.action === 'saveSettings' || b.action === 'saveUnits') && who.role !== 'admin' && who.role !== 'open') {
     throw new Error('Hanya admin boleh menukar tetapan.');
@@ -444,66 +451,37 @@ function submitParentAchievement_(user, b) {
 
 // ---------------------------------------------------------------- Identiti dan kebenaran
 //
-// Jika TETAPAN mempunyai "GOOGLE CLIENT ID", setiap panggilan mesti membawa idToken
-// daripada Log Masuk Google. Emel dalam token menentukan peranan:
-//   admin   : emel dalam GURU dengan PERANAN DALAM APP = MASTER ADMIN / ADMIN / PENYELARAS,
-//             atau emel dalam TETAPAN "EMEL PENYELARAS (SEMAK HANTARAN IBU BAPA)"
-//   guru    : emel lain dalam tab GURU
-//   ibubapa : emel dalam tab IBU BAPA dengan STATUS AKAUN = AKTIF
-// Jika "GOOGLE CLIENT ID" kosong, skrip berjalan dalam mod terbuka (role 'open') seperti
-// Firestore lama. Mod ini hanya untuk peralihan.
+// Tiada Google Cloud. Token sesi dicipta oleh LogMasuk.gs:
+//   admin   : penyelaras, log masuk dengan kata laluan (Script Property PENYELARAS_PASSWORD)
+//   ibubapa : ibu bapa, log masuk dengan nama anak + No. KP / MyKid anak (hanya anak itu)
+//   open    : tanpa token (app guru). Boleh baca/tulis data biasa, tetapi TIDAK boleh
+//             meluluskan hantaran ibu bapa, mengubah baris hantaran ibu bapa, menghantar
+//             bagi pihak ibu bapa, atau melihat No. KP murid.
 
 var READ_ACTIONS = ['getAll', 'getParentData', 'searchStudents', 'whoami'];
+var IC_COLUMN = 'NO. KP / MYKID';
 
-function identify_(idToken) {
-  var settings = readSettings_();
-  var clientId = String(settings['GOOGLE CLIENT ID'] || '').trim();
-  if (!clientId) return { role: 'open', email: '' };
-  if (!idToken) return { role: 'none', email: '' };
-  var cache = CacheService.getScriptCache();
-  var cacheKey = 'tok_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, idToken));
-  var email = cache.get(cacheKey);
-  if (!email) {
-    var res = UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(idToken), { muteHttpExceptions: true });
-    if (res.getResponseCode() !== 200) return { role: 'none', email: '' };
-    var info = JSON.parse(res.getContentText());
-    if (info.aud !== clientId || String(info.email_verified) !== 'true') return { role: 'none', email: '' };
-    email = String(info.email).toLowerCase();
-    cache.put(cacheKey, email, 300);
-  }
-  return { role: roleOf_(email, settings), email: email };
-}
-
-function roleOf_(email, settings) {
-  var coord = String(settings['EMEL PENYELARAS (SEMAK HANTARAN IBU BAPA)'] || '').toLowerCase()
-    .split(/[,;\s]+/).filter(String);
-  if (coord.indexOf(email) >= 0) return 'admin';
-  var guru = readTab_('GURU').filter(function (g) { return String(g['EMEL']).toLowerCase().trim() === email; })[0];
-  if (guru) {
-    var p = String(guru['PERANAN DALAM APP'] || '').toUpperCase();
-    return (p === 'MASTER ADMIN' || p === 'ADMIN' || p === 'PENYELARAS') ? 'admin' : 'guru';
-  }
-  var parent = readTab_('IBU BAPA').some(function (r) {
-    return String(r['EMEL IBU BAPA']).toLowerCase().trim() === email && String(r['STATUS AKAUN']).toUpperCase() === 'AKTIF';
-  });
-  return parent ? 'ibubapa' : 'none';
+function identify_(token) {
+  var p = verifySession_(token);
+  if (p && p.k === 'a') return { role: 'admin', email: 'PENYELARAS', studentIds: [] };
+  if (p && p.k === 'p') return { role: 'ibubapa', email: '', studentIds: (p.s || []).map(String) };
+  return { role: 'open', email: '', studentIds: [] };
 }
 
 function requireRole_(who, roles) {
   if (who.role === 'open') return;
-  if (roles.indexOf(who.role) < 0) throw new Error('Tiada kebenaran. Sila log masuk dengan akaun yang didaftarkan.');
+  if (roles.indexOf(who.role) < 0) throw new Error('Tiada kebenaran.');
 }
 
-function childrenOf_(email) {
-  return readTab_('IBU BAPA').filter(function (r) {
-    return String(r['EMEL IBU BAPA']).toLowerCase().trim() === email && String(r['STATUS AKAUN']).toUpperCase() === 'AKTIF';
-  }).map(function (r) { return String(r['ID MURID']); });
+/** Hanya penyelaras yang log masuk (mod terbuka tidak dikira). */
+function requireAdmin_(who) {
+  if (who.role !== 'admin') throw new Error('Hanya penyelaras kokurikulum boleh berbuat demikian. Sila log masuk di halaman semakan.');
 }
 
 function requireParentOf_(who, studentId) {
-  if (who.role === 'open' || who.role === 'admin') return;
-  if (who.role !== 'ibubapa' || childrenOf_(who.email).indexOf(String(studentId)) < 0) {
-    throw new Error('Anda tidak berdaftar sebagai ibu bapa murid ini.');
+  if (who.role === 'admin') return;
+  if (who.role !== 'ibubapa' || who.studentIds.indexOf(String(studentId)) < 0) {
+    throw new Error('Sila log masuk dengan No. KP / MyKid anak ini dahulu.');
   }
 }
 
@@ -517,10 +495,9 @@ function guardParentRows_(rows) {
 }
 
 function read_(who, action, p) {
-  if (action === 'whoami') return { ok: true, role: who.role, email: who.email };
+  if (action === 'whoami') return { ok: true, role: who.role, email: who.email, studentIds: who.studentIds };
   if (action === 'searchStudents') {
-    // Untuk ibu bapa mendaftar: cari nama sahaja, tiada No. KP dipulangkan.
-    if (who.role === 'none' && !who.email) throw new Error('Sila log masuk dengan Google.');
+    // Untuk ibu bapa log masuk: nama dan kelas sahaja, tiada No. KP dipulangkan.
     var q = String(p.q || '').toUpperCase().trim();
     if (q.length < 3) return { ok: true, results: [] };
     var words = q.split(/\s+/);
@@ -533,50 +510,20 @@ function read_(who, action, p) {
     return { ok: true, results: results };
   }
   if (action === 'getParentData') {
-    // Baris IBU BAPA milik emel ini sahaja (semua status), supaya ibu bapa nampak status permohonan.
-    var linkEmail = who.email || String(p.email || '').toLowerCase().trim();
-    var links = !linkEmail ? [] : readTab_('IBU BAPA').filter(function (r) {
-      return String(r['EMEL IBU BAPA']).toLowerCase().trim() === linkEmail;
-    }).map(function (r) {
-      return { studentId: r['ID MURID'], studentName: r['NAMA MURID'], kelas: r['KELAS'],
-        relation: r['HUBUNGAN'], status: r['STATUS AKAUN'], registeredAt: r['TARIKH DAFTAR'] };
-    });
-    if (who.role !== 'ibubapa' && who.role !== 'open' && who.role !== 'admin') {
-      return { ok: true, role: who.role, email: who.email, links: links, children: [], achievements: [] };
-    }
-    var ids = who.role === 'ibubapa' ? childrenOf_(who.email) : String(p.studentIds || '').split(',').filter(String);
-    var children = readTab_('MURID').filter(function (m) { return ids.indexOf(String(m['ID MURID'])) >= 0; })
-      .map(function (m) { return { id: m['ID MURID'], name: m['NAMA PENUH'], kelas: m['KELAS'], tahap: m['TAHAP'] }; });
+    var ids = who.role === 'ibubapa' ? who.studentIds
+      : who.role === 'admin' ? String(p.studentIds || '').split(',').filter(String) : [];
     var ach = readTab_('PENCAPAIAN').filter(function (a) { return ids.indexOf(String(a['ID MURID'])) >= 0; });
-    return { ok: true, role: who.role, email: who.email, links: links, children: children, achievements: ach };
+    return { ok: true, role: who.role, children: studentsBrief_(ids), achievements: ach };
   }
-  // getAll: guru dan admin sahaja.
-  requireRole_(who, ['admin', 'guru']);
+  // getAll: app guru (mod terbuka) dan penyelaras. No. KP hanya untuk penyelaras.
+  if (who.role === 'ibubapa') throw new Error('Tiada kebenaran.');
   var out = getAll_();
+  if (who.role !== 'admin') {
+    (out.data['MURID'] || []).forEach(function (m) { delete m[IC_COLUMN]; });
+  }
   out.role = who.role;
   out.email = who.email;
   return out;
-}
-
-/** Ibu bapa minta dipautkan kepada anak. Status MENUNGGU PENGESAHAN sehingga admin tukar ke AKTIF. */
-function registerParent_(who, b) {
-  if (!who.email && who.role !== 'open') throw new Error('Sila log masuk dengan Google.');
-  var murid = readTab_('MURID').filter(function (m) { return String(m['ID MURID']) === String(b.studentId); })[0];
-  if (!murid) throw new Error('Murid tidak dijumpai.');
-  var email = who.email || String(b.email || '').toLowerCase();
-  upsertRows_('IBU BAPA', ['EMEL IBU BAPA', 'ID MURID'], [{
-    'EMEL IBU BAPA': email,
-    'NAMA IBU / BAPA / PENJAGA': b.parentName || '',
-    'HUBUNGAN': b.relation || '',
-    'NO TELEFON': b.phone || '',
-    'ID MURID': murid['ID MURID'],
-    'NAMA MURID': murid['NAMA PENUH'],
-    'KELAS': murid['KELAS'],
-    'STATUS AKAUN': 'MENUNGGU PENGESAHAN',
-    'TARIKH DAFTAR': new Date()
-  }]);
-  log_(email, 'DAFTAR IBU BAPA', 'IBU BAPA', murid['ID MURID'], b.parentName || '');
-  return {};
 }
 
 /** Penyelaras lulus / tolak hantaran. */
