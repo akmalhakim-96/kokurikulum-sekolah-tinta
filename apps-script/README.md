@@ -34,14 +34,16 @@ Pilih salah satu:
 
 Salin juga fail **LogMasuk.gs** dan **SemakanAI.gs** ke projek Apps Script.
 
-- **Guru**: tiada log masuk. App guru boleh membaca dan menulis data biasa
-  (seperti Firebase lama), jadi jangan kongsi URL Web App di luar guru. Guru **tidak**
-  menerima No. KP murid dan tidak boleh mengubah atau meluluskan hantaran ibu bapa.
+- **Guru**: Script Property `GURU_KOD` (pilihan). Jika diisi, guru taip kod ini sekali di
+  setiap peranti; tanpa kod, ibu bapa tidak boleh membuka app guru walaupun tahu alamatnya.
+  Jika kosong, app guru terbuka tanpa kod. Guru **tidak** menerima No. KP murid dan tidak
+  boleh mengubah atau meluluskan hantaran ibu bapa.
 - **Penyelaras** (halaman `#/semakan`): satu kata laluan. Apps Script > Project Settings >
   Script Properties > tambah `PENYELARAS_PASSWORD` (sekurang-kurangnya 8 aksara).
   Hanya penyelaras yang log masuk boleh meluluskan / menolak hantaran ibu bapa.
-- **Ibu bapa** (halaman `#/ibubapa`): cari nama anak dan taip **No. KP / MyKid anak**
-  (lajur MURID `NO. KP / MYKID`). Tiada pendaftaran. Seorang ibu bapa boleh tambah
+- **Ibu bapa** (laman berasingan, repo `kokurikulum-sekolah-tinta-ibubapa`, `kokurikulumpajsk.sekolahtinta.my`): cari nama anak dan taip **No. KP / MyKid anak**
+  (Sheet **LIST PELAJAR SEKOLAH TINTA**, tab LIST MURID SEKOLAH TINTA, lajur KAD PENGENALAN;
+  `SENARAI_MURID_ID` dalam Code.gs. Murid tab MURID yang tiada di situ juga dicari). Tiada pendaftaran. Seorang ibu bapa boleh tambah
   beberapa anak. 5 cubaan salah = dikunci 30 minit.
 - Sesi disimpan sebagai token bertandatangan (Script Property `SESSION_SECRET`, dicipta
   sendiri). Padam property itu untuk log keluar semua orang.
@@ -53,7 +55,10 @@ Salin juga fail **LogMasuk.gs** dan **SemakanAI.gs** ke projek Apps Script.
 - Lajur yang tajuknya mengandungi `(AUTO)` (contoh KEHADIRAN lajur N) ialah formula dan tidak ditulis.
 - Murid yang dipadam dalam app tidak dipadam dari Sheet; STATUS ditukar ke `BERPINDAH`.
 - Setiap tulisan dicatat dalam tab **LOG**.
-- Fail bukti murid disimpan di `BUKTI KOKURIKULUM 2027/<KELAS>/<ID - NAMA>/`,
+- Fail yang **ibu bapa** muat naik: folder sekolah *KOKURIKULUM 2027* (Shared drive) >
+  `BUKTI PAJSK IBU BAPA/<KELAS>/<ID - NAMA>/`, nama `tarikh_PERINGKAT_KATEGORI_program_SIJIL.pdf`.
+  Selepas semakan, nama fail diawali `LULUS_` / `DITOLAK_` (`FOLDER_BUKTI_IBU_BAPA_ID` dalam Code.gs).
+- Fail bukti murid (guru) disimpan di `BUKTI KOKURIKULUM 2027/<KELAS>/<ID - NAMA>/`,
   nama fail `tarikh_kategori_program_SIJIL.pdf`. Surat acara di folder SURAT ACARA.
 
 ## 5. API (untuk pembangun)
@@ -67,6 +72,7 @@ Semua panggilan: `POST <URL>` dengan `Content-Type: text/plain` dan badan JSON
 | `whoami` | semua | | `{role,email,studentIds}` |
 | `loginParent` | semua | `studentId, ic, token?` (token lama untuk tambah anak) | `{token,exp,students:[{id,name,kelas,tahap}]}` |
 | `loginCoordinator` | semua | `password` | `{token,exp}` (role admin) |
+| `loginTeacher` | semua | `code` (Script Property GURU_KOD) | `{token,exp,codeRequired}` |
 | `getAll` | guru, admin (No. KP untuk admin sahaja) | | `{data:{MURID:[...],GURU,...,TETAPAN:{},UNIT:[{name,category}]}}` |
 | `searchStudents` | semua | `q` (min 3 huruf) | `{results:[{id,name,kelas}]}` (tiada No. KP) |
 | `getParentData` | ibubapa (admin: `studentIds` "TS1,TS2") | | `{children:[{id,name,kelas,tahap}], achievements:[baris PENCAPAIAN]}` |

@@ -26,6 +26,9 @@ import {
 // ---------------------------------------------------------------- Sambungan
 
 const URL_STORAGE_KEY = 'tinta_apps_script_url';
+// URL Web App Apps Script sekolah (Sheet PANGKALAN DATA KOKURIKULUM 2027).
+const DEFAULT_APPS_SCRIPT_URL =
+  'https://script.google.com/macros/s/AKfycbwViUvTav81HKvcplQusAH6Bzu9O0bTbLn1LSSO39mj541BwRZQWhY_ZBYZiGs2iw_e/exec';
 const POLL_MS = 60_000;
 
 // Pautan sekali guna untuk menetapkan URL: https://app/?apps_script=<URL Web App>
@@ -42,9 +45,9 @@ export function getBackendUrl(): string {
   const fromEnv = (import.meta as any).env?.VITE_APPS_SCRIPT_URL as string | undefined;
   if (fromEnv) return fromEnv;
   try {
-    return localStorage.getItem(URL_STORAGE_KEY) || '';
+    return localStorage.getItem(URL_STORAGE_KEY) || DEFAULT_APPS_SCRIPT_URL;
   } catch {
-    return '';
+    return DEFAULT_APPS_SCRIPT_URL;
   }
 }
 

@@ -1,17 +1,20 @@
 /**
  * Log masuk tanpa Google Cloud. Semakan dibuat dalam Apps Script sahaja.
  *
- *   Ibu bapa : cari nama anak, taip No. KP / MyKid anak (lajur MURID "NO. KP / MYKID").
+ *   Ibu bapa : cari nama anak, taip No. KP / MyKid anak (Sheet LIST PELAJAR SEKOLAH TINTA,
+ *              lajur KAD PENGENALAN; lihat SENARAI_MURID_ID dalam Code.gs).
  *              Tiada pendaftaran. Token sesi memegang senarai ID murid yang disahkan.
  *   Penyelaras: satu kata laluan (Script Property PENYELARAS_PASSWORD) untuk halaman semakan.
- *   Guru     : tiada log masuk (app guru seperti biasa). Guru tidak boleh meluluskan hantaran
- *              ibu bapa dan tidak menerima No. KP murid daripada skrip.
+ *   Guru     : satu kod sekolah (Script Property GURU_KOD), ditaip sekali di setiap peranti.
+ *              Jika GURU_KOD kosong, app guru terbuka tanpa kod (mod lama).
+ *              Guru tidak boleh meluluskan hantaran ibu bapa dan tidak menerima No. KP murid.
  *
  * Token sesi: <data base64>.<tandatangan HMAC>, kunci rahsia dalam Script Properties
  * (SESSION_SECRET, dicipta automatik). Tukar / padam kunci itu untuk log keluar semua orang.
  */
 
 var COORD_SESSION_DAYS = 7;
+var TEACHER_SESSION_DAYS = 90;
 var PARENT_SESSION_DAYS = 30;
 var MAX_FAILS = 5;            // cubaan gagal ...
 var FAIL_WINDOW_SEC = 1800;   // ... dalam 30 minit
@@ -95,7 +98,7 @@ function loginParent_(b) {
   if (!id) throw new Error('Sila pilih nama anak.');
   var failKey = 'ic_' + id;
   if (tooManyFails_(failKey)) throw new Error('Terlalu banyak cubaan. Cuba lagi selepas 30 minit.');
-  var murid = readTab_('MURID').filter(function (m) { return String(m['ID MURID']) === id; })[0];
+  var murid = findStudent_(id);
   var stored = murid ? icDigits_(murid['NO. KP / MYKID']) : '';
   var given = icDigits_(b.ic);
   if (!murid || !stored || stored === '000000000000') {
@@ -115,7 +118,7 @@ function loginParent_(b) {
 }
 
 function studentsBrief_(ids) {
-  return readTab_('MURID').filter(function (m) { return ids.indexOf(String(m['ID MURID'])) >= 0; })
+  return allStudents_().filter(function (m) { return ids.indexOf(String(m['ID MURID'])) >= 0; })
     .map(function (m) { return { id: m['ID MURID'], name: m['NAMA PENUH'], kelas: m['KELAS'], tahap: m['TAHAP'] }; });
 }
 
@@ -140,4 +143,24 @@ function loginCoordinator_(b) {
   var exp = Date.now() + COORD_SESSION_DAYS * 86400000;
   log_('PENYELARAS', 'LOG MASUK PENYELARAS', '', '', '');
   return { token: signSession_({ k: 'a', exp: exp }), exp: exp };
+}
+
+// ---------------------------------------------------------------- Guru (kod sekolah)
+
+function teacherCode_() {
+  return String(PropertiesService.getScriptProperties().getProperty('GURU_KOD') || '').trim();
+}
+
+/** b: {code} */
+function loginTeacher_(b) {
+  var expected = teacherCode_();
+  var exp = Date.now() + TEACHER_SESSION_DAYS * 86400000;
+  if (!expected) return { token: signSession_({ k: 'g', exp: exp }), exp: exp, codeRequired: false };
+  if (tooManyFails_('guru')) throw new Error('Terlalu banyak cubaan. Cuba lagi selepas 30 minit.');
+  if (!safeEqual_(String(b.code || '').trim(), expected)) {
+    noteFail_('guru');
+    throw new Error('Kod guru salah.');
+  }
+  clearFails_('guru');
+  return { token: signSession_({ k: 'g', exp: exp }), exp: exp, codeRequired: true };
 }

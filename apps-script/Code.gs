@@ -88,13 +88,14 @@ function handle_(b) {
   }
   if (b.action === 'loginParent') return loginParent_(b);
   if (b.action === 'loginCoordinator') return loginCoordinator_(b);
+  if (b.action === 'loginTeacher') return loginTeacher_(b);
   if (b.action === 'reviewAchievement') {
     requireAdmin_(who);
     return reviewAchievement_(user, b);
   }
   // Semua tindakan tulis lain: guru atau admin sahaja.
   requireRole_(who, ['admin', 'guru']);
-  if (who.role === 'ibubapa') throw new Error('Tiada kebenaran.');
+  if (who.role === 'ibubapa' || who.role === 'none') throw new Error('Sila masukkan kod guru.');
   if ((b.action === 'upsertRows' || b.action === 'deleteRows') && b.tab === 'PENCAPAIAN' && who.role !== 'admin') {
     guardParentRows_(b.action === 'deleteRows' ? (b.match || []) : (b.rows || []));
   }
@@ -386,15 +387,93 @@ function folderByName_(parent, name) {
   return it.hasNext() ? it.next() : parent.createFolder(name);
 }
 
+// ---------------------------------------------------------------- Senarai murid (ibu bapa)
+
+// Sheet "LIST PELAJAR SEKOLAH TINTA" (senarai rasmi sekolah) digunakan untuk ibu bapa
+// mencari nama anak dan mengesahkan No. KP. Lajur: ID MURID, NAMA MURID, KELAS,
+// KAD PENGENALAN, PERINGKAT. Kosongkan ID untuk guna tab MURID sahaja.
+var SENARAI_MURID_ID = '1N03oo5Eja14nD93yqtobRPHWd9g_2_qBfIiygqLORgc';
+var SENARAI_MURID_TAB = 'LIST MURID SEKOLAH TINTA';
+
+/**
+ * Murid dalam bentuk lajur tab MURID ('ID MURID','NAMA PENUH','KELAS','NO. KP / MYKID','TAHAP').
+ * Senarai sekolah didahulukan; murid tab MURID yang tiada dalam senarai itu ditambah.
+ */
+function allStudents_() {
+  var out = [], seen = {};
+  if (SENARAI_MURID_ID) {
+    var sh = SpreadsheetApp.openById(SENARAI_MURID_ID).getSheetByName(SENARAI_MURID_TAB);
+    var values = sh ? sh.getDataRange().getValues() : [];
+    var head = (values[0] || []).map(function (h) { return String(h).trim().toUpperCase(); });
+    var col = function (name) { return head.indexOf(name); };
+    var cId = col('ID MURID'), cNama = col('NAMA MURID'), cKelas = col('KELAS'), cKp = col('KAD PENGENALAN'), cTahap = col('PERINGKAT');
+    for (var r = 1; r < values.length; r++) {
+      var id = String(values[r][cId] || '').trim();
+      if (!id || seen[id]) continue;
+      seen[id] = true;
+      out.push({
+        'ID MURID': id,
+        'NAMA PENUH': String(values[r][cNama] || '').trim(),
+        'KELAS': String(values[r][cKelas] || '').trim(),
+        'NO. KP / MYKID': cKp >= 0 ? values[r][cKp] : '',
+        'TAHAP': cTahap >= 0 ? String(values[r][cTahap] || '').trim() : ''
+      });
+    }
+  }
+  readTab_('MURID').forEach(function (m) {
+    var id = String(m['ID MURID'] || '').trim();
+    if (id && !seen[id]) { seen[id] = true; out.push(m); }
+  });
+  return out;
+}
+
+function findStudent_(studentId) {
+  var id = String(studentId || '').trim();
+  return allStudents_().filter(function (m) { return String(m['ID MURID']) === id; })[0];
+}
+
+// ---------------------------------------------------------------- Bukti ibu bapa (audit)
+
+// Fail yang ibu bapa muat naik disimpan dalam folder sekolah "KOKURIKULUM 2027" (Shared drive):
+//   KOKURIKULUM 2027 / BUKTI PAJSK IBU BAPA / <KELAS> / <ID MURID - NAMA> /
+//     2027-03-14_NEGERI_SUKAN-&-PERMAINAN_Kejohanan-Catur_SIJIL.pdf
+// Selepas penyelaras menyemak, nama fail diawali LULUS_ atau DITOLAK_ supaya juruaudit
+// nampak status setiap bukti terus dalam Drive.
+var FOLDER_BUKTI_IBU_BAPA_ID = '1Wu8fpUoJ9Sx2iwsrBeZNUHJJfUJmI6Mo';
+var NAMA_FOLDER_BUKTI_IBU_BAPA = 'BUKTI PAJSK IBU BAPA';
+
+function parentEvidenceFolder_(studentId) {
+  var murid = findStudent_(studentId);
+  if (!murid) throw new Error('Murid tidak dijumpai: ' + studentId);
+  var root = folderByName_(DriveApp.getFolderById(FOLDER_BUKTI_IBU_BAPA_ID), NAMA_FOLDER_BUKTI_IBU_BAPA);
+  var kelas = folderByName_(root, String(murid['KELAS'] || 'TANPA KELAS').toUpperCase().trim());
+  return folderByName_(kelas, studentId + ' - ' + murid['NAMA PENUH']);
+}
+
+/** Tambah awalan status (LULUS_/DITOLAK_) pada fail bukti dalam pautan Drive. */
+function markEvidenceFiles_(urls, status) {
+  urls.forEach(function (url) {
+    var m = String(url || '').match(/[-\w]{25,}/);
+    if (!m) return;
+    try {
+      var f = DriveApp.getFileById(m[0]);
+      var base = f.getName().replace(/^(LULUS|DITOLAK|MENUNGGU)_/, '');
+      f.setName(status === 'MENUNGGU' ? base : status + '_' + base);
+    } catch (err) {
+      // fail dipadam / tiada akses: abaikan, status tetap direkod dalam Sheet
+    }
+  });
+}
+
 /** Folder bukti murid: BUKTI KOKURIKULUM <tahun>/<KELAS>/<ID - NAMA>. */
 function studentFolder_(studentId) {
   var settings = readSettings_();
   var root = DriveApp.getFolderById(String(settings['ID FOLDER BUKTI']));
-  var murid = readTab_('MURID').filter(function (m) { return String(m['ID MURID']) === String(studentId); })[0];
+  var murid = findStudent_(studentId);
   if (!murid) throw new Error('Murid tidak dijumpai: ' + studentId);
   var kelas = folderByName_(root, String(murid['KELAS'] || 'TANPA KELAS').toUpperCase());
   var folder = folderByName_(kelas, studentId + ' - ' + murid['NAMA PENUH']);
-  if (!murid['FOLDER BUKTI']) {
+  if (!murid['FOLDER BUKTI'] && readTab_('MURID').some(function (m) { return String(m['ID MURID']) === String(studentId); })) {
     upsertRows_('MURID', ['ID MURID'], [{ 'ID MURID': studentId, 'FOLDER BUKTI': folder.getUrl() }]);
   }
   return folder;
@@ -412,12 +491,15 @@ function uploadFile_(b) {
   var folder;
   if (b.target === 'acara') {
     folder = DriveApp.getFolderById(String(readSettings_()['ID FOLDER SURAT ACARA']));
+  } else if (b.target === 'ibubapa') {
+    folder = parentEvidenceFolder_(b.studentId);
   } else {
     folder = studentFolder_(b.studentId);
   }
   var ext = (String(b.fileName || '').match(/\.[A-Za-z0-9]+$/) || [''])[0];
   var name = [
     b.date || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'),
+    safeName_(b.level),
     safeName_(b.category),
     safeName_(b.programName),
     (b.kind || 'BUKTI').toUpperCase()
@@ -430,12 +512,13 @@ function uploadFile_(b) {
 /** Ibu bapa hantar pencapaian luar: muat naik sijil + surat, tambah baris MENUNGGU. */
 function submitParentAchievement_(user, b) {
   var row = b.row || {};
-  var common = { studentId: row['ID MURID'], date: row['TARIKH ACARA'], category: row['KATEGORI'], programName: row['NAMA PROGRAM'] };
+  var common = { target: 'ibubapa', studentId: row['ID MURID'], date: row['TARIKH ACARA'], level: row['PERINGKAT PENGLIBATAN'],
+    category: row['KATEGORI'], programName: row['NAMA PROGRAM'] };
   if (b.certificate) {
-    row['SIJIL (PAUTAN)'] = uploadFile_(Object.assign({}, common, b.certificate, { kind: 'SIJIL' }));
+    row['SIJIL (PAUTAN)'] = uploadFile_(Object.assign({}, common, b.certificate, { target: 'ibubapa', kind: 'SIJIL' }));
   }
   if (b.letter) {
-    row['SURAT PAJSK / BSKK (PAUTAN)'] = uploadFile_(Object.assign({}, common, b.letter, { kind: 'SURAT' }));
+    row['SURAT PAJSK / BSKK (PAUTAN)'] = uploadFile_(Object.assign({}, common, b.letter, { target: 'ibubapa', kind: 'SURAT' }));
   }
   row['ID BUKTI'] = row['ID BUKTI'] || 'IB-' + new Date().getTime();
   row['SUMBER'] = 'IBU BAPA';
@@ -454,9 +537,11 @@ function submitParentAchievement_(user, b) {
 // Tiada Google Cloud. Token sesi dicipta oleh LogMasuk.gs:
 //   admin   : penyelaras, log masuk dengan kata laluan (Script Property PENYELARAS_PASSWORD)
 //   ibubapa : ibu bapa, log masuk dengan nama anak + No. KP / MyKid anak (hanya anak itu)
-//   open    : tanpa token (app guru). Boleh baca/tulis data biasa, tetapi TIDAK boleh
-//             meluluskan hantaran ibu bapa, mengubah baris hantaran ibu bapa, menghantar
-//             bagi pihak ibu bapa, atau melihat No. KP murid.
+//   open    : app guru (token kod guru, atau tanpa token jika Script Property GURU_KOD
+//             kosong). Boleh baca/tulis data biasa, tetapi TIDAK boleh meluluskan hantaran
+//             ibu bapa, mengubah baris hantaran ibu bapa, menghantar bagi pihak ibu bapa,
+//             atau melihat No. KP murid.
+//   none    : tanpa token bila GURU_KOD ditetapkan. Hanya boleh cari nama murid dan log masuk.
 
 var READ_ACTIONS = ['getAll', 'getParentData', 'searchStudents', 'whoami'];
 var IC_COLUMN = 'NO. KP / MYKID';
@@ -465,7 +550,8 @@ function identify_(token) {
   var p = verifySession_(token);
   if (p && p.k === 'a') return { role: 'admin', email: 'PENYELARAS', studentIds: [] };
   if (p && p.k === 'p') return { role: 'ibubapa', email: '', studentIds: (p.s || []).map(String) };
-  return { role: 'open', email: '', studentIds: [] };
+  if (p && p.k === 'g') return { role: 'open', email: 'GURU', studentIds: [] };
+  return { role: teacherCode_() ? 'none' : 'open', email: '', studentIds: [] };
 }
 
 function requireRole_(who, roles) {
@@ -501,7 +587,7 @@ function read_(who, action, p) {
     var q = String(p.q || '').toUpperCase().trim();
     if (q.length < 3) return { ok: true, results: [] };
     var words = q.split(/\s+/);
-    var results = readTab_('MURID').filter(function (m) {
+    var results = allStudents_().filter(function (m) {
       var n = String(m['NAMA PENUH']).toUpperCase();
       return words.every(function (w) { return n.indexOf(w) >= 0; });
     }).slice(0, 15).map(function (m) {
@@ -516,7 +602,7 @@ function read_(who, action, p) {
     return { ok: true, role: who.role, children: studentsBrief_(ids), achievements: ach };
   }
   // getAll: app guru (mod terbuka) dan penyelaras. No. KP hanya untuk penyelaras.
-  if (who.role === 'ibubapa') throw new Error('Tiada kebenaran.');
+  if (who.role === 'ibubapa' || who.role === 'none') throw new Error('Sila masukkan kod guru.');
   var out = getAll_();
   if (who.role !== 'admin') {
     (out.data['MURID'] || []).forEach(function (m) { delete m[IC_COLUMN]; });
@@ -540,6 +626,10 @@ function reviewAchievement_(user, b) {
   if (b.category !== undefined) row['KATEGORI'] = b.category;
   if (b.note !== undefined) row['CATATAN PENYELARAS'] = b.note;
   upsertRows_('PENCAPAIAN', ['ID BUKTI'], [row]);
+  var saved = readTab_('PENCAPAIAN').filter(function (r) { return String(r['ID BUKTI']) === String(b.id); })[0];
+  if (saved && saved['SUMBER'] === 'IBU BAPA') {
+    markEvidenceFiles_([saved['SIJIL (PAUTAN)'], saved['SURAT PAJSK / BSKK (PAUTAN)']], status);
+  }
   log_(user, 'SEMAK ' + status, 'PENCAPAIAN', b.id, b.note || '');
   return {};
 }
