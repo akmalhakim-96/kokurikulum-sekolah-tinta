@@ -1194,7 +1194,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <p className="text-[11px] text-slate-600 leading-relaxed">
                   {isAdmin 
                     ? 'Anda mempunyai akses penuh mengemaskini data takwim, murid, guru dan rekod pangkalan data.' 
-                    : 'Pangkalan data awan Firebase aktif dan data kokurikulum diselaraskan masa nyata.'}
+                    : 'Data disimpan dalam Google Sheet sekolah dan dikemas kini setiap minit.'}
                 </p>
               </div>
             </div>

@@ -1,0 +1,48 @@
+# Bina app dan terbitkan ke GitHub Pages setiap kali main dikemas kini.
+# Tetapan repo (Settings > Secrets and variables > Actions > Variables):
+#   VITE_APPS_SCRIPT_URL   URL Web App Apps Script (berakhir /exec)
+# Settings > Pages > Source: GitHub Actions
+name: Deploy ke GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run test
+      - run: bun run build
+        env:
+          # Domain sendiri (repo Variable CUSTOM_DOMAIN): laman di akar '/'. Tanpanya: /<nama-repo>/
+          BASE_PATH: ${{ vars.CUSTOM_DOMAIN && '/' || format('/{0}/', github.event.repository.name) }}
+          VITE_APPS_SCRIPT_URL: ${{ vars.VITE_APPS_SCRIPT_URL }}
+      # Laluan app guna #/... jadi 404.html hanya untuk alamat lama tanpa hash.
+      - run: cp dist/index.html dist/404.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef } from 'react';
+import { searchStudentsByName } from '../sheetsBackend';
 import { 
   Student, 
   SchoolLevel, 
@@ -125,6 +126,7 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
   const [batchNotes, setBatchNotes] = useState<string>('');
   const [batchSelectedStudentIds, setBatchSelectedStudentIds] = useState<string[]>([]);
   const [batchClassFilter, setBatchClassFilter] = useState<string>('ALL');
+  const [batchNameQuery, setBatchNameQuery] = useState<string>('');
 
   // Print slip state
   const [printStudent, setPrintStudent] = useState<Student | null>(null);
@@ -134,15 +136,17 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
 
   // Filter students by level and class
   const filteredStudents = useMemo(() => {
-    return students.filter(s => {
+    const inScope = students.filter(s => {
       const matchLevel = levelFilter === 'ALL' || s.level === levelFilter;
       const matchClass = classFilter === 'ALL' || s.class === classFilter;
-      const matchSearch = !studentSearchQuery.trim() || 
-        s.name.toLowerCase().includes(studentSearchQuery.toLowerCase()) ||
-        s.class.toLowerCase().includes(studentSearchQuery.toLowerCase()) ||
-        (s.studentId && s.studentId.toLowerCase().includes(studentSearchQuery.toLowerCase()));
-      return matchLevel && matchClass && matchSearch;
+      return matchLevel && matchClass;
     });
+    const q = studentSearchQuery.trim();
+    if (!q) return inScope;
+    // Taip sebahagian nama; murid yang paling hampir dipaparkan dahulu (tidak perlu ID).
+    const byName = searchStudentsByName(inScope, q, 30);
+    if (byName.length) return byName;
+    return inScope.filter(s => s.class.toLowerCase().includes(q.toLowerCase()));
   }, [students, levelFilter, classFilter, studentSearchQuery]);
 
   // Unique classes for filtering
@@ -1440,10 +1444,28 @@ export const AchievementsView: React.FC<AchievementsViewProps> = ({
                 </select>
               </div>
 
+              {/* Carian nama: taip nama, klik murid yang betul */}
+              <div>
+                <input
+                  type="text"
+                  value={batchNameQuery}
+                  onChange={(e) => setBatchNameQuery(e.target.value)}
+                  placeholder="Taip nama murid untuk cari..."
+                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl text-slate-700 font-medium focus:outline-hidden"
+                />
+              </div>
+
               {/* Scrollable Student List */}
               <div className="max-h-72 overflow-y-auto space-y-1.5 pr-1">
-                {students
-                  .filter(s => (levelFilter === 'ALL' || s.level === levelFilter) && (batchClassFilter === 'ALL' || s.class === batchClassFilter))
+                {(() => {
+                  const scoped = students.filter(s => (levelFilter === 'ALL' || s.level === levelFilter) && (batchClassFilter === 'ALL' || s.class === batchClassFilter));
+                  const q = batchNameQuery.trim();
+                  if (!q) return scoped;
+                  // Murid yang sudah ditanda kekal di atas supaya tidak hilang semasa mencari.
+                  const picked = scoped.filter(s => batchSelectedStudentIds.includes(s.id));
+                  const found = searchStudentsByName<Student>(scoped, q, 15).filter(s => !batchSelectedStudentIds.includes(s.id));
+                  return [...picked, ...found];
+                })()
                   .map(s => {
                     const isChecked = batchSelectedStudentIds.includes(s.id);
                     return (

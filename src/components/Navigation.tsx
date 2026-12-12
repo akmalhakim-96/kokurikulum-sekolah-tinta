@@ -15,7 +15,9 @@ import {
   School,
   X,
   Sparkles,
-  ShieldCheck
+  ShieldCheck,
+  ClipboardList,
+  HeartHandshake
 } from 'lucide-react';
 import { SchoolBranding, TabType } from '../types';
 
@@ -208,6 +210,31 @@ export const Navigation: React.FC<NavigationProps> = ({
         {renderNavGroup('Menu Utama', menuUtama)}
         {renderNavGroup('ANALISIS & PENGURUSAN', menuAnalisis)}
         {renderNavGroup('DOKUMEN & PENTADBIR', menuDokumen)}
+
+        {/* Portal Ibu Bapa: pautan ke halaman berasingan */}
+        <div className="space-y-1">
+          {!isCollapsed && (
+            <div className="px-3 pt-3 pb-1.5 text-[10px] font-extrabold uppercase tracking-widest text-slate-400/80">
+              PORTAL IBU BAPA
+            </div>
+          )}
+          {[
+            { href: '#/semakan', label: 'Semakan Penyelaras', icon: <ClipboardList className="w-4 h-4" /> },
+            { href: '#/ibubapa', label: 'Portal Ibu Bapa', icon: <HeartHandshake className="w-4 h-4" /> },
+          ].map((l) => (
+            <a
+              key={l.href}
+              href={l.href}
+              title={isCollapsed ? l.label : undefined}
+              className={`w-full group flex items-center rounded-2xl text-slate-300 hover:bg-white/10 hover:text-white font-medium ${
+                isCollapsed ? 'justify-center p-3' : 'px-3.5 py-2.5 space-x-3'
+              }`}
+            >
+              <span className="shrink-0 text-slate-400 group-hover:text-white">{l.icon}</span>
+              {!isCollapsed && <span className="text-xs sm:text-[13px] tracking-tight truncate flex-1">{l.label}</span>}
+            </a>
+          ))}
+        </div>
       </div>
 
     </div>

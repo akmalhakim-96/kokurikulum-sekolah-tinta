@@ -454,7 +454,7 @@ export const ManageMasterUnitsModal: React.FC<ManageMasterUnitsModalProps> = ({
           ) : (
             <span className="text-[11px] text-slate-400 flex items-center gap-1">
               <Lock className="w-3.5 h-3.5" />
-              <span>Dikekalkan selamat di Firebase Cloud</span>
+              <span>Disimpan dalam Google Sheet sekolah</span>
             </span>
           )}
 

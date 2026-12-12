@@ -173,7 +173,7 @@ export const Header: React.FC<HeaderProps> = ({
                   ? 'bg-sky-50 text-sky-800 border-sky-300 hover:bg-sky-100/70'
                   : 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100/70'
               }`}
-              title="Status Pangkalan Data Awan Google Firebase"
+              title="Status sambungan ke Google Sheet sekolah"
             >
               {cloudStatus === 'connected' && (
                 <>
