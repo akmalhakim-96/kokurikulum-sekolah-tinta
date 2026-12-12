@@ -4,13 +4,15 @@
  *   - Jadual 7  : Skor Penglibatan (Penglibatan I/II/III x Peringkat)
  *   - Jadual 11 : Skor Elemen Pencapaian (Johan..Kelima x Peringkat)
  */
-import type { AchievementPlace, EventLevel, Student, StudentAchievementRecord } from '../types';
+import type { AchievementPlace, EventLevel } from '../types';
 import type {
+  AchievementRow,
   CoordinatorDecision,
   DocumentAnalysis,
-  ParentSubmission,
+  ParentClaim,
   PajskParticipationType,
   ReviewSuggestion,
+  StoredReview,
 } from './types';
 
 export const EVENT_LEVELS: EventLevel[] = ['Antarabangsa', 'Kebangsaan', 'Negeri', 'Daerah / Zon', 'Sekolah'];
@@ -80,25 +82,17 @@ export function scoreAchievement(level: EventLevel, place: AchievementPlace): nu
   return ACHIEVEMENT_SCORES[level]?.[idx] ?? 0;
 }
 
-export function normalizeIc(ic: string): string {
-  return (ic || '').replace(/\D/g, '');
+export interface RegistrationInput {
+  studentId: string;
+  parentName: string;
+  relation: string;
 }
 
-function normalizeName(name: string): string {
-  return (name || '').toUpperCase().replace(/\s+/g, ' ').trim();
-}
-
-export interface LinkInput {
-  childName: string;
-  childIcNumber: string;
-  relationship: string;
-}
-
-export function validateLinkInput(input: LinkInput): string[] {
+export function validateRegistration(input: RegistrationInput): string[] {
   const errors: string[] = [];
-  if (!input.childName.trim()) errors.push('Sila isi nama penuh anak.');
-  if (normalizeIc(input.childIcNumber).length !== 12) errors.push('No. MyKid / IC anak mestilah 12 digit.');
-  if (!input.relationship.trim()) errors.push('Sila pilih hubungan dengan anak.');
+  if (!input.studentId) errors.push('Sila cari dan pilih anak daripada senarai.');
+  if (!input.parentName.trim()) errors.push('Sila isi nama anda.');
+  if (!input.relation.trim()) errors.push('Sila pilih hubungan dengan anak.');
   return errors;
 }
 
@@ -128,83 +122,20 @@ export function validateSubmissionInput(input: SubmissionInput, today: string): 
   return errors;
 }
 
-/** Had PDF kerana fail disimpan dalam Firestore (had dokumen 1 MB selepas base64). */
-export const MAX_PDF_BYTES = 700 * 1024;
+/** Had PDF (fail dihantar sebagai base64 ke Apps Script dan Gemini). */
+export const MAX_PDF_BYTES = 8 * 1024 * 1024;
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024; // gambar dimampatkan dalam pelayar sebelum disimpan
 
 export function validateCertificateFile(file: { type: string; size: number }): string | null {
   if (file.type === 'application/pdf') {
     return file.size > MAX_PDF_BYTES
-      ? 'Fail PDF terlalu besar (had 700 KB). Sila ambil gambar sijil (JPG/PNG) sebagai ganti.'
+      ? 'Fail PDF terlalu besar (had 8 MB). Sila ambil gambar (JPG/PNG) sebagai ganti.'
       : null;
   }
   if (file.type === 'image/jpeg' || file.type === 'image/png' || file.type === 'image/webp' || file.type === 'image/heic') {
     return file.size > MAX_IMAGE_BYTES ? 'Gambar terlalu besar (had 20 MB).' : null;
   }
   return 'Jenis fail tidak diterima. Sila guna gambar (JPG/PNG) atau PDF.';
-}
-
-export interface StudentSuggestion {
-  student: Student;
-  icMatch: boolean;
-}
-
-/** Cadangan murid untuk penyelaras semasa mengesahkan pautan ibu bapa. */
-export function suggestStudentsForLink(
-  link: { childName: string; childIcNumber: string },
-  students: Student[],
-): StudentSuggestion[] {
-  const ic = normalizeIc(link.childIcNumber);
-  const name = normalizeName(link.childName);
-  const tokens = name.split(' ').filter((t) => t.length > 1 && t !== 'BIN' && t !== 'BINTI' && t !== 'A/L' && t !== 'A/P');
-
-  const scored = students
-    .map((s) => {
-      const icMatch = !!ic && normalizeIc(s.icNumber || '') === ic;
-      const sName = normalizeName(s.name);
-      const nameExact = sName === name;
-      const tokenHits = tokens.filter((t) => sName.split(' ').includes(t)).length;
-      const score = (icMatch ? 1000 : 0) + (nameExact ? 100 : 0) + tokenHits;
-      return { student: s, icMatch, score, tokenHits, nameExact };
-    })
-    .filter((x) => x.icMatch || x.nameExact || (tokens.length > 0 && x.tokenHits >= Math.min(2, tokens.length)));
-
-  scored.sort((a, b) => b.score - a.score || a.student.name.localeCompare(b.student.name));
-  return scored.slice(0, 8).map(({ student, icMatch }) => ({ student, icMatch }));
-}
-
-/** Rekod pencapaian rasmi yang dicipta apabila penyelaras meluluskan penghantaran. */
-export function buildAchievementRecord(
-  sub: ParentSubmission,
-  decision: CoordinatorDecision,
-  student: Student | undefined,
-  nowIso: string,
-): StudentAchievementRecord {
-  const noteParts = [
-    `Dihantar oleh ibu bapa (${sub.parentName}).`,
-    `Penganjur: ${sub.organizer}.`,
-    sub.awardText ? `Anugerah dinyatakan: ${sub.awardText}.` : '',
-    decision.note ? `Catatan penyelaras: ${decision.note}` : '',
-  ].filter(Boolean);
-
-  return {
-    id: `ibubapa_${sub.id}`,
-    studentId: sub.studentId,
-    studentName: student?.name || sub.studentName,
-    studentClass: student?.class || sub.studentClass,
-    studentLevel: student?.level,
-    activityName: sub.activityName,
-    participationLevel: decision.level,
-    participationType: decision.participationType,
-    achievement: decision.achievement,
-    achievementLevel: decision.level,
-    category: decision.category,
-    date: sub.eventDate,
-    year: sub.eventDate.slice(0, 4),
-    notes: noteParts.join(' '),
-    recordedBy: `${decision.reviewerName} (Penyelaras Kokurikulum, via Portal Ibu Bapa)`,
-    createdAt: nowIso,
-  };
 }
 
 export function todayLocalIso(d = new Date()): string {
@@ -303,9 +234,9 @@ export function buildReviewSuggestion(
   if (!a.letter.found) {
     warnings.push('Surat PAJSK tidak dapat dikenal pasti dalam dokumen yang dimuat naik.');
   }
-  let participationScore = scoreParticipation(level, participationType);
-  if (a.letter.participationCounted === 'Tidak') {
-    participationScore = 0;
+  const participationCounted = a.letter.participationCounted !== 'Tidak';
+  const participationScore = participationCounted ? scoreParticipation(level, participationType) : 0;
+  if (!participationCounted) {
     warnings.push('Surat PAJSK menyatakan penglibatan TIDAK DIKIRA untuk PAJSK.');
   }
   if (level === 'Sekolah') {
@@ -327,6 +258,7 @@ export function buildReviewSuggestion(
     level,
     participationType,
     achievement,
+    participationCounted,
     participationScore,
     achievementScore: scoreAchievement(level, achievement),
     reasons,
@@ -343,7 +275,96 @@ export function decisionScores(d: Pick<CoordinatorDecision, 'level' | 'participa
   };
 }
 
-/** Hanya gambar JPG/PNG/WebP atau PDF dalam base64 dibenarkan dipaparkan. */
-export function isSafeDocDataUrl(url: string): boolean {
-  return /^data:(image\/(jpeg|png|webp)|application\/pdf);base64,[A-Za-z0-9+/]+=*$/.test(url || '');
+// ---------- Pemetaan ke baris Sheet (tab PENCAPAIAN) ----------
+
+const up = (v: string) => v.toUpperCase();
+
+export function formatSuggestedScore(s: { participationScore: number; achievementScore: number }): string {
+  return `PENGLIBATAN ${s.participationScore}; PENCAPAIAN ${s.achievementScore}`;
+}
+
+/** Baris PENCAPAIAN untuk submitParentAchievement (Apps Script set SUMBER/STATUS/masa). */
+export function buildSubmissionRow(
+  claim: ParentClaim,
+  ai?: { analysis?: DocumentAnalysis; suggestion?: ReviewSuggestion; error?: string },
+): AchievementRow {
+  const stored: StoredReview = {
+    v: 1,
+    claim: {
+      organizer: claim.organizer,
+      awardText: claim.awardText,
+      description: claim.description,
+      participationLevel: claim.participationLevel,
+      participationType: claim.participationType,
+      achievement: claim.achievement,
+    },
+    analysis: ai?.analysis,
+    suggestion: ai?.suggestion,
+    aiError: ai?.error,
+  };
+  const keterangan = [claim.awardText ? `Anugerah: ${claim.awardText}` : '', claim.description || '']
+    .filter(Boolean)
+    .join('. ');
+  return {
+    'ID MURID': claim.studentId,
+    'NAMA MURID': claim.studentName,
+    KELAS: claim.studentClass || '',
+    'NAMA PROGRAM': claim.activityName,
+    PENGANJUR: claim.organizer,
+    KETERANGAN: keterangan,
+    'TARIKH ACARA': claim.eventDate,
+    'PERINGKAT PENGLIBATAN': up(claim.participationLevel),
+    'PERINGKAT PENCAPAIAN': up(claim.participationLevel),
+    'JAWATAN / PENGLIBATAN': claim.participationType,
+    PENCAPAIAN: up(claim.achievement),
+    'MARKAH CADANGAN': ai?.suggestion ? formatSuggestedScore(ai.suggestion) : '',
+    'SEMAKAN AI': JSON.stringify(stored).slice(0, 45000),
+  };
+}
+
+export function parseStoredReview(text: string): StoredReview | null {
+  try {
+    const v = JSON.parse(text);
+    return v && v.v === 1 && v.claim ? (v as StoredReview) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Keputusan penyelaras. `row` ditulis dengan upsertRows (kunci ID BUKTI);
+ * `score` (markah pencapaian, nombor) dan `category` dihantar melalui reviewAchievement.
+ * MARKAH DILULUSKAN mesti nombor kerana RUMUSAN PAJSK menggunakan MAXIFS.
+ */
+export function buildReviewRow(id: string, d: CoordinatorDecision) {
+  const { participationScore, achievementScore } = decisionScores(d);
+  return {
+    row: {
+      'ID BUKTI': id,
+      'PERINGKAT PENGLIBATAN': up(d.level),
+      'PERINGKAT PENCAPAIAN': up(d.level),
+      'JAWATAN / PENGLIBATAN': d.participationType,
+      PENCAPAIAN: up(d.achievement),
+      'MARKAH PENGLIBATAN DILULUSKAN': participationScore,
+    } as AchievementRow,
+    score: achievementScore,
+    participationScore,
+    category: up(d.category),
+  };
+}
+
+/** Pautan fail bukti mesti fail Google Drive / Docs. */
+export function isDriveUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' && (u.hostname === 'drive.google.com' || u.hostname === 'docs.google.com');
+  } catch {
+    return false;
+  }
+}
+
+/** Tukar nilai huruf besar Sheet kepada nilai enum app. */
+export function fromSheetEnum<T extends string>(value: unknown, options: readonly T[]): T | undefined {
+  const v = String(value ?? '').trim().toUpperCase();
+  return options.find((o) => o.toUpperCase() === v);
 }

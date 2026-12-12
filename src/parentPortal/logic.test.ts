@@ -1,35 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import type { Student } from '../types';
-import type { ParentSubmission } from './types';
-import type { DocumentAnalysis } from './types';
+import type { DocumentAnalysis, ParentClaim } from './types';
 import {
-  buildAchievementRecord,
+  buildReviewRow,
   buildReviewSuggestion,
-  isSafeDocDataUrl,
-  titleSimilarity,
-  normalizeIc,
+  buildSubmissionRow,
+  isDriveUrl,
+  parseStoredReview,
   scoreAchievement,
   scoreParticipation,
-  suggestStudentsForLink,
+  titleSimilarity,
   validateCertificateFile,
-  validateLinkInput,
+  validateRegistration,
   validateSubmissionInput,
 } from './logic';
-
-const student = (over: Partial<Student>): Student => ({
-  id: 's1',
-  name: 'AHMAD BIN ALI',
-  level: 'Rendah',
-  class: '4 Explorer',
-  uniform: '',
-  uniformRole: '',
-  sports: '',
-  sportsRole: '',
-  club: '',
-  clubRole: '',
-  attendance: {},
-  ...over,
-});
 
 describe('skor PAJSK (Jadual 7 & Jadual 11)', () => {
   it('memberi skor penglibatan mengikut peringkat dan jenis', () => {
@@ -55,29 +38,7 @@ describe('skor PAJSK (Jadual 7 & Jadual 11)', () => {
   });
 });
 
-describe('normalizeIc', () => {
-  it('membuang sengkang dan ruang', () => {
-    expect(normalizeIc(' 150101-10-1234 ')).toBe('150101101234');
-  });
-});
 
-describe('validateLinkInput', () => {
-  it('menerima input lengkap', () => {
-    expect(
-      validateLinkInput({ childName: 'Ahmad', childIcNumber: '150101-10-1234', relationship: 'Bapa' }),
-    ).toEqual([]);
-  });
-
-  it('menolak No. MyKid yang bukan 12 digit', () => {
-    const errs = validateLinkInput({ childName: 'Ahmad', childIcNumber: '1234', relationship: 'Bapa' });
-    expect(errs.join(' ')).toMatch(/12 digit/);
-  });
-
-  it('memerlukan nama anak', () => {
-    const errs = validateLinkInput({ childName: ' ', childIcNumber: '150101101234', relationship: 'Ibu' });
-    expect(errs.length).toBe(1);
-  });
-});
 
 describe('validateSubmissionInput', () => {
   const good = {
@@ -115,11 +76,11 @@ describe('validateSubmissionInput', () => {
 describe('validateCertificateFile', () => {
   it('menerima gambar JPG/PNG dan PDF kecil', () => {
     expect(validateCertificateFile({ type: 'image/jpeg', size: 5_000_000 })).toBeNull();
-    expect(validateCertificateFile({ type: 'application/pdf', size: 500_000 })).toBeNull();
+    expect(validateCertificateFile({ type: 'application/pdf', size: 5_000_000 })).toBeNull();
   });
 
   it('menolak PDF melebihi had', () => {
-    expect(validateCertificateFile({ type: 'application/pdf', size: 900_000 })).toMatch(/PDF/);
+    expect(validateCertificateFile({ type: 'application/pdf', size: 9_000_000 })).toMatch(/PDF/);
   });
 
   it('menolak jenis fail lain', () => {
@@ -127,72 +88,7 @@ describe('validateCertificateFile', () => {
   });
 });
 
-describe('suggestStudentsForLink', () => {
-  const students = [
-    student({ id: 'a', name: 'AHMAD BIN ALI', icNumber: '150101-10-1234' }),
-    student({ id: 'b', name: 'AHMAD FAIZ BIN OMAR', icNumber: '160202101111' }),
-    student({ id: 'c', name: 'SITI AMINAH', icNumber: '' }),
-  ];
 
-  it('meletakkan padanan No. MyKid di atas', () => {
-    const r = suggestStudentsForLink({ childName: 'ahmad', childIcNumber: '150101101234' }, students);
-    expect(r[0].student.id).toBe('a');
-    expect(r[0].icMatch).toBe(true);
-  });
-
-  it('mencadangkan padanan nama jika MyKid tiada', () => {
-    const r = suggestStudentsForLink({ childName: 'siti aminah', childIcNumber: '170303101234' }, students);
-    expect(r.map((x) => x.student.id)).toEqual(['c']);
-    expect(r[0].icMatch).toBe(false);
-  });
-});
-
-describe('buildAchievementRecord', () => {
-  const sub: ParentSubmission = {
-    id: 'sub1',
-    parentUid: 'u1',
-    parentName: 'Ali bin Abu',
-    linkId: 'l1',
-    studentId: 'a',
-    studentName: 'AHMAD BIN ALI',
-    activityName: 'Kejohanan Catur Terbuka',
-    organizer: 'Persatuan Catur Selangor',
-    eventDate: '2026-11-02',
-    participationLevel: 'Kebangsaan',
-    participationType: 'Penglibatan 1',
-    achievement: 'Tempat Pertama',
-    hasCertificate: true,
-    hasLetter: true,
-    status: 'pending',
-    createdAt: '2026-11-05T00:00:00.000Z',
-  };
-
-  it('menggunakan keputusan penyelaras, bukan tuntutan ibu bapa', () => {
-    const rec = buildAchievementRecord(
-      sub,
-      {
-        category: 'Kelab & Persatuan',
-        level: 'Negeri',
-        participationType: 'Penglibatan 1',
-        achievement: 'Tempat Kedua',
-        reviewerName: 'Cikgu Penyelaras',
-      },
-      student({ id: 'a', class: '5 Maker', level: 'Rendah' }),
-      '2026-12-12T10:00:00.000Z',
-    );
-    expect(rec.id).toBe('ibubapa_sub1');
-    expect(rec.studentId).toBe('a');
-    expect(rec.studentClass).toBe('5 Maker');
-    expect(rec.category).toBe('Kelab & Persatuan');
-    expect(rec.participationLevel).toBe('Negeri');
-    expect(rec.achievementLevel).toBe('Negeri');
-    expect(rec.achievement).toBe('Tempat Kedua');
-    expect(rec.participationType).toBe('Penglibatan 1');
-    expect(rec.year).toBe('2026');
-    expect(rec.recordedBy).toMatch(/Cikgu Penyelaras/);
-    expect(rec.notes).toMatch(/Persatuan Catur Selangor/);
-  });
-});
 
 describe('titleSimilarity', () => {
   it('tajuk sama walaupun huruf besar/kecil dan tanda baca berbeza', () => {
@@ -262,6 +158,7 @@ describe('buildReviewSuggestion', () => {
   it('memberi amaran dan markah penglibatan 0 jika surat kata penglibatan tidak dikira', () => {
     const s = buildReviewSuggestion({ ...base, letter: { ...base.letter, participationCounted: 'Tidak' } }, claim);
     expect(s.participationScore).toBe(0);
+    expect(s.participationCounted).toBe(false);
     expect(s.warnings.join(' ')).toMatch(/tidak dikira/i);
   });
 
@@ -281,14 +178,110 @@ describe('buildReviewSuggestion', () => {
   });
 });
 
-describe('isSafeDocDataUrl', () => {
-  it('menerima gambar dan PDF base64', () => {
-    expect(isSafeDocDataUrl('data:image/jpeg;base64,QUJD')).toBe(true);
-    expect(isSafeDocDataUrl('data:application/pdf;base64,QUJDRA==')).toBe(true);
+
+describe('validateRegistration', () => {
+  it('menerima input lengkap', () => {
+    expect(validateRegistration({ studentId: 'TS1', parentName: 'Ali', relation: 'Bapa' })).toEqual([]);
   });
-  it('menolak HTML atau teks berbahaya', () => {
-    expect(isSafeDocDataUrl('data:text/html;base64,PHNjcmlwdD4=')).toBe(false);
-    expect(isSafeDocDataUrl('data:image/png;base64,QUJD"><script>')).toBe(false);
-    expect(isSafeDocDataUrl('javascript:alert(1)')).toBe(false);
+  it('memerlukan anak dipilih daripada senarai', () => {
+    expect(validateRegistration({ studentId: '', parentName: 'Ali', relation: 'Bapa' }).join(' ')).toMatch(/pilih anak/i);
+  });
+  it('memerlukan nama dan hubungan', () => {
+    expect(validateRegistration({ studentId: 'TS1', parentName: ' ', relation: '' })).toHaveLength(2);
+  });
+});
+
+const claim: ParentClaim = {
+  studentId: 'TS1',
+  studentName: 'AHMAD BIN ALI',
+  studentClass: '5 MAKER',
+  activityName: 'Kejohanan Catur Terbuka Selangor 2026',
+  organizer: 'Persatuan Catur Selangor',
+  eventDate: '2026-11-02',
+  participationLevel: 'Daerah / Zon',
+  participationType: 'Penglibatan 1',
+  achievement: 'Tempat Ketiga',
+  awardText: 'Pingat Gangsa',
+};
+
+describe('buildSubmissionRow', () => {
+  it('memetakan tuntutan ibu bapa kepada lajur PENCAPAIAN dalam huruf besar', () => {
+    const row = buildSubmissionRow(claim);
+    expect(row['ID MURID']).toBe('TS1');
+    expect(row['NAMA MURID']).toBe('AHMAD BIN ALI');
+    expect(row['NAMA PROGRAM']).toBe('Kejohanan Catur Terbuka Selangor 2026');
+    expect(row['PERINGKAT PENGLIBATAN']).toBe('DAERAH / ZON');
+    expect(row['PERINGKAT PENCAPAIAN']).toBe('DAERAH / ZON');
+    expect(row['JAWATAN / PENGLIBATAN']).toBe('Penglibatan 1');
+    expect(row['PENCAPAIAN']).toBe('TEMPAT KETIGA');
+    expect(row['TARIKH ACARA']).toBe('2026-11-02');
+    expect(row['PENGANJUR']).toBe('Persatuan Catur Selangor');
+    expect(row['KETERANGAN']).toBe('Anugerah: Pingat Gangsa');
+    expect(row['MARKAH CADANGAN']).toBe('');
+    const stored = parseStoredReview(String(row['SEMAKAN AI']));
+    expect(stored?.claim.organizer).toBe('Persatuan Catur Selangor');
+    expect(stored?.analysis).toBeUndefined();
+  });
+
+  it('menyimpan andaian AI dan markah cadangan', () => {
+    const analysis: DocumentAnalysis = {
+      certificate: { programTitle: claim.activityName, studentName: 'AHMAD BIN ALI', level: 'Negeri', placement: 'Tempat Kedua', awardText: '', isMasteryAward: false },
+      letter: { found: true, programTitle: claim.activityName, level: 'Negeri', participationCounted: 'Ya', achievementCounted: 'Ya', studentRole: 'Peserta', notes: '' },
+      summary: 'ok',
+    };
+    const suggestion = buildReviewSuggestion(analysis, claim);
+    const row = buildSubmissionRow(claim, { analysis, suggestion });
+    expect(row['MARKAH CADANGAN']).toBe('PENGLIBATAN 14; PENCAPAIAN 13');
+    expect(parseStoredReview(String(row['SEMAKAN AI']))?.suggestion?.level).toBe('Negeri');
+  });
+});
+
+describe('parseStoredReview', () => {
+  it('memulangkan null untuk teks bukan JSON', () => {
+    expect(parseStoredReview('')).toBeNull();
+    expect(parseStoredReview('tiada')).toBeNull();
+  });
+});
+
+describe('buildReviewRow', () => {
+  it('menulis keputusan penyelaras', () => {
+    const r = buildReviewRow('IB-1', {
+      category: 'Kelab & Persatuan',
+      level: 'Negeri',
+      participationType: 'Penglibatan 1',
+      achievement: 'Tempat Kedua',
+    });
+    expect(r.row).toEqual({
+      'ID BUKTI': 'IB-1',
+      'PERINGKAT PENGLIBATAN': 'NEGERI',
+      'PERINGKAT PENCAPAIAN': 'NEGERI',
+      'JAWATAN / PENGLIBATAN': 'Penglibatan 1',
+      'PENCAPAIAN': 'TEMPAT KEDUA',
+      'MARKAH PENGLIBATAN DILULUSKAN': 14,
+    });
+    expect(r.score).toBe(13);
+    expect(r.row).not.toHaveProperty('MARKAH DILULUSKAN');
+    expect(r.participationScore).toBe(14);
+    expect(r.category).toBe('KELAB & PERSATUAN');
+  });
+
+  it('penglibatan tidak dikira memberi 0', () => {
+    const r = buildReviewRow('IB-1', {
+      category: 'Sukan & Permainan',
+      level: 'Kebangsaan',
+      participationType: 'Penglibatan 1',
+      achievement: 'Penyertaan Sahaja',
+      participationCounted: false,
+    });
+    expect(r.score).toBe(0);
+    expect(r.row['MARKAH PENGLIBATAN DILULUSKAN']).toBe(0);
+  });
+});
+
+describe('isDriveUrl', () => {
+  it('hanya menerima pautan Google Drive https', () => {
+    expect(isDriveUrl('https://drive.google.com/file/d/abc/view')).toBe(true);
+    expect(isDriveUrl('javascript:alert(1)')).toBe(false);
+    expect(isDriveUrl('https://evil.example/drive.google.com')).toBe(false);
   });
 });

@@ -3,78 +3,35 @@ import type { AchievementPlace, CoCuCategory, EventLevel } from '../types';
 /** Jenis penglibatan mengikut Jadual 6 Garis Panduan PAJSK (SR & SM). */
 export type PajskParticipationType = 'Penglibatan 1' | 'Penglibatan 2' | 'Penglibatan 3';
 
-export type ReviewStatus = 'pending' | 'approved' | 'rejected';
-
-/** Permohonan ibu bapa untuk dipautkan kepada anak (disahkan oleh Penyelaras Kokurikulum). */
-export interface ParentLink {
-  id: string;
-  parentUid: string;
-  parentName: string;
-  parentEmail: string;
-  parentPhone?: string;
-  relationship: string; // Bapa / Ibu / Penjaga
-  childName: string; // seperti ditaip oleh ibu bapa
-  childIcNumber: string; // No. MyKid / IC (digit sahaja)
-  childClass?: string; // seperti ditaip oleh ibu bapa
-  status: ReviewStatus;
-  // Diisi oleh penyelaras semasa lulus
-  studentId?: string;
-  studentName?: string;
-  studentClass?: string;
-  reviewNote?: string;
-  reviewedBy?: string;
-  reviewedAt?: string;
-  createdAt: string;
+/** Satu baris tab IBU BAPA (pautan ibu bapa -> anak). */
+export interface ParentLinkRow {
+  'EMEL IBU BAPA': string;
+  'NAMA IBU / BAPA / PENJAGA'?: string;
+  HUBUNGAN?: string;
+  'NO TELEFON'?: string;
+  'ID MURID': string;
+  'NAMA MURID'?: string;
+  KELAS?: string;
+  'STATUS AKAUN'?: string; // MENUNGGU PENGESAHAN | AKTIF | DITOLAK
+  'TARIKH DAFTAR'?: string;
 }
 
-/** Pencapaian luar sekolah yang dihantar oleh ibu bapa. */
-export interface ParentSubmission {
-  id: string;
-  parentUid: string;
-  parentName: string;
-  linkId: string;
+/** Satu baris tab PENCAPAIAN (lajur ikut tajuk Sheet). */
+export type AchievementRow = Record<string, string | number | undefined>;
+
+/** Maklumat yang diisi ibu bapa dalam borang. */
+export interface ParentClaim {
   studentId: string;
   studentName: string;
   studentClass?: string;
   activityName: string;
   organizer: string;
-  eventDate: string; // YYYY-MM-DD
-  participationLevel: EventLevel; // peringkat yang dituntut ibu bapa
-  participationType: PajskParticipationType; // peranan anak yang dituntut ibu bapa
-  achievement: AchievementPlace; // pencapaian yang dituntut ibu bapa
-  awardText?: string; // cth. "Pingat Emas" (STEM/Seni) - tidak dikira sebagai pencapaian
+  eventDate: string;
+  participationLevel: EventLevel;
+  participationType: PajskParticipationType;
+  achievement: AchievementPlace;
+  awardText?: string;
   description?: string;
-  hasCertificate: boolean;
-  certificateMime?: string;
-  hasLetter: boolean; // surat PAJSK daripada penganjur
-  letterMime?: string;
-  status: ReviewStatus;
-  // Keputusan penyelaras
-  approvedCategory?: CoCuCategory;
-  approvedLevel?: EventLevel;
-  approvedParticipationType?: PajskParticipationType;
-  participationScore?: number;
-  achievementScore?: number;
-  approvedAchievement?: AchievementPlace;
-  reviewNote?: string;
-  reviewedBy?: string;
-  reviewedAt?: string;
-  achievementRecordId?: string;
-  createdAt: string;
-}
-
-/** Sijil disimpan berasingan supaya senarai semakan tidak memuat turun semua fail. */
-export type ParentDocKind = 'sijil' | 'surat';
-
-export interface ParentCertificate {
-  id: string; // `${submissionId}` untuk sijil, `${submissionId}_surat` untuk surat PAJSK
-  submissionId: string;
-  kind: ParentDocKind;
-  parentUid: string;
-  mime: string;
-  fileName: string;
-  dataUrl: string;
-  createdAt: string;
 }
 
 export interface CoordinatorDecision {
@@ -84,7 +41,6 @@ export interface CoordinatorDecision {
   achievement: AchievementPlace;
   participationCounted?: boolean; // false jika surat menyatakan penglibatan tidak dikira
   note?: string;
-  reviewerName: string;
 }
 
 /** Hasil bacaan AI ke atas sijil dan surat PAJSK (dipulangkan oleh /api/semak-dokumen). */
@@ -113,9 +69,19 @@ export interface ReviewSuggestion {
   level: EventLevel;
   participationType: PajskParticipationType;
   achievement: AchievementPlace;
+  participationCounted: boolean;
   participationScore: number;
   achievementScore: number;
   reasons: string[];
   warnings: string[];
   titleSimilarity: number; // 0..1, sijil berbanding surat
+}
+
+/** Disimpan sebagai JSON dalam lajur SEMAKAN AI. */
+export interface StoredReview {
+  v: 1;
+  claim: Pick<ParentClaim, 'organizer' | 'awardText' | 'description' | 'participationLevel' | 'participationType' | 'achievement'>;
+  analysis?: DocumentAnalysis;
+  suggestion?: ReviewSuggestion;
+  aiError?: string;
 }

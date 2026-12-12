@@ -1,14 +1,16 @@
 /**
  * Pelayan kecil: menyajikan app (dist/) dan endpoint AI untuk semakan dokumen PAJSK.
  *
- *   POST /api/semak-dokumen   (hanya Penyelaras Kokurikulum)
- *     Authorization: Bearer <Firebase ID token>
- *     body: { studentName, activityName, documents: [{ kind: 'sijil'|'surat', dataUrl }] }
+ *   POST /api/semak-dokumen   (ibu bapa yang disahkan, atau penyelaras)
+ *     Authorization: Bearer <token ID Log Masuk Google>
+ *     body: { studentName, activityName, documents: [{ kind: 'sijil'|'surat', mimeType, base64 }] }
  *
  * Pemboleh ubah persekitaran:
- *   GEMINI_API_KEY  (wajib)  kunci Gemini API, JANGAN letak dalam kod klien
- *   GEMINI_MODEL    (pilihan) lalai: gemini-3.8-flash
- *   PORT            (pilihan) lalai: 8080
+ *   GEMINI_API_KEY    (wajib)   kunci Gemini API, JANGAN letak dalam kod klien
+ *   GEMINI_MODEL      (pilihan) lalai: gemini-3.8-flash
+ *   GOOGLE_CLIENT_ID  (wajib)   sama dengan VITE_GOOGLE_CLIENT_ID / TETAPAN "GOOGLE CLIENT ID"
+ *   APPS_SCRIPT_URL   (wajib)   URL Web App Apps Script (untuk semak peranan pengguna)
+ *   PORT              (pilihan) lalai: 8080
  */
 import 'dotenv/config';
 import express from 'express';
@@ -16,17 +18,14 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
-import firebaseConfig from './firebase-applet-config.json' with { type: 'json' };
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PROJECT_ID = firebaseConfig.projectId;
-const DATABASE_ID = (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId || '(default)';
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
+const APPS_SCRIPT_URL = process.env.APPS_SCRIPT_URL || '';
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 const PORT = Number(process.env.PORT || 8080);
 
-const JWKS = createRemoteJWKSet(
-  new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'),
-);
+const JWKS = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));
 
 const EVENT_LEVELS = ['Antarabangsa', 'Kebangsaan', 'Negeri', 'Daerah / Zon', 'Sekolah', 'Tidak pasti'];
 const PLACES = ['Tempat Pertama', 'Tempat Kedua', 'Tempat Ketiga', 'Tempat Keempat', 'Tempat Kelima', 'Penyertaan Sahaja', 'Tidak pasti'];
@@ -73,49 +72,51 @@ Baca kedua-dua dokumen dan isi skema JSON. Jangan meneka: jika maklumat tiada, g
 Peringkat: "Zon", "Daerah" atau "Bahagian" = "Daerah / Zon".
 Peranan murid mengikut Garis Panduan PAJSK: Peserta/atlet yang didaftarkan = "Peserta"; jawatankuasa pelaksana, petugas teknikal, persembahan selingan = "Jawatankuasa / Teknikal / Persembahan"; penyokong/kumpulan sorak = "Penyokong".`;
 
-async function verifyCoordinator(authHeader: string | undefined): Promise<string> {
-  const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : '';
-  if (!token) throw Object.assign(new Error('Sila log masuk.'), { status: 401 });
-  const { payload } = await jwtVerify(token, JWKS, {
-    issuer: `https://securetoken.google.com/${PROJECT_ID}`,
-    audience: PROJECT_ID,
-  });
-  const email = String(payload.email || '').toLowerCase();
-  if (!email || payload.email_verified !== true) throw Object.assign(new Error('E-mel belum disahkan.'), { status: 403 });
+const httpError = (status: number, message: string) => Object.assign(new Error(message), { status });
 
-  // Baca senarai penyelaras melalui Firestore REST dengan token pengguna sendiri (tertakluk kepada peraturan Firestore).
-  const url = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/${encodeURIComponent(DATABASE_ID)}/documents/config/parentPortal`;
-  const r = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-  if (!r.ok) throw Object.assign(new Error('Tidak dapat menyemak senarai penyelaras.'), { status: 403 });
-  const docJson = (await r.json()) as {
-    fields?: { coordinatorEmails?: { arrayValue?: { values?: { stringValue?: string }[] } } };
-  };
-  const emails = (docJson.fields?.coordinatorEmails?.arrayValue?.values || []).map((v) => (v.stringValue || '').toLowerCase().trim());
-  if (!emails.includes(email)) throw Object.assign(new Error('Hanya Penyelaras Kokurikulum dibenarkan.'), { status: 403 });
-  return email;
+/** Sahkan token Log Masuk Google, kemudian tanya Apps Script peranan pengguna (sumber tunggal). */
+async function verifyCaller(authHeader: string | undefined): Promise<{ email: string; role: string }> {
+  if (!GOOGLE_CLIENT_ID || !APPS_SCRIPT_URL) throw httpError(503, 'Pelayan AI belum dikonfigurasi.');
+  const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : '';
+  if (!token) throw httpError(401, 'Sila log masuk dengan Google.');
+  const { payload } = await jwtVerify(token, JWKS, {
+    issuer: ['https://accounts.google.com', 'accounts.google.com'],
+    audience: GOOGLE_CLIENT_ID,
+  });
+  if (payload.email_verified !== true) throw httpError(403, 'E-mel Google belum disahkan.');
+
+  const r = await fetch(APPS_SCRIPT_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action: 'whoami', idToken: token }),
+    redirect: 'follow',
+  });
+  const who = (await r.json().catch(() => ({}))) as { ok?: boolean; role?: string; email?: string };
+  if (!who.ok || !['ibubapa', 'admin'].includes(String(who.role))) {
+    throw httpError(403, 'Hanya ibu bapa yang disahkan atau penyelaras boleh menggunakan semakan AI.');
+  }
+  return { email: String(payload.email), role: String(who.role) };
 }
 
-function parseDataUrl(dataUrl: string): { mimeType: string; data: string } | null {
-  const m = /^data:([\w/+.-]+);base64,(.+)$/.exec(dataUrl || '');
-  if (!m) return null;
-  if (!['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(m[1])) return null;
-  return { mimeType: m[1], data: m[2] };
+const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+
+function toInlineData(d: { mimeType?: string; base64?: string } | undefined) {
+  if (!d || !ALLOWED_MIME.includes(String(d.mimeType)) || !/^[A-Za-z0-9+/]+=*$/.test(String(d.base64 || ''))) return null;
+  return { mimeType: String(d.mimeType), data: String(d.base64) };
 }
 
 const app = express();
-app.use(express.json({ limit: '5mb' }));
+app.use(express.json({ limit: '25mb' }));
 
 app.post('/api/semak-dokumen', async (req, res) => {
   try {
-    await verifyCoordinator(req.headers.authorization);
+    await verifyCaller(req.headers.authorization);
     if (!process.env.GEMINI_API_KEY) return res.status(503).json({ error: 'GEMINI_API_KEY belum ditetapkan pada pelayan.' });
 
-    const docs: { kind: string; dataUrl: string }[] = Array.isArray(req.body?.documents) ? req.body.documents : [];
-    const sijil = docs.find((d) => d.kind === 'sijil');
-    const surat = docs.find((d) => d.kind === 'surat');
-    const sijilPart = sijil && parseDataUrl(sijil.dataUrl);
+    const docs: { kind: string; mimeType?: string; base64?: string }[] = Array.isArray(req.body?.documents) ? req.body.documents : [];
+    const sijilPart = toInlineData(docs.find((d) => d.kind === 'sijil'));
     if (!sijilPart) return res.status(400).json({ error: 'Sijil tidak sah.' });
-    const suratPart = surat && parseDataUrl(surat.dataUrl);
+    const suratPart = toInlineData(docs.find((d) => d.kind === 'surat'));
 
     const parts: object[] = [
       { text: PROMPT },
