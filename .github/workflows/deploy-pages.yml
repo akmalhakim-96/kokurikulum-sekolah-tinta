@@ -1,7 +1,7 @@
-# Bina app dan terbitkan ke GitHub Pages setiap kali main dikemas kini.
+# Bina app setiap kali main dikemas kini dan letak fail siap ke branch gh-pages.
+# Settings > Pages > Source: Deploy from a branch > gh-pages / (root)
 # Tetapan repo (Settings > Secrets and variables > Actions > Variables):
 #   VITE_APPS_SCRIPT_URL   URL Web App Apps Script (berakhir /exec)
-# Settings > Pages > Source: GitHub Actions
 name: Deploy ke GitHub Pages
 
 on:
@@ -10,9 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
   group: pages
@@ -33,16 +31,12 @@ jobs:
           VITE_APPS_SCRIPT_URL: ${{ vars.VITE_APPS_SCRIPT_URL }}
       # Laluan app guna #/... jadi 404.html hanya untuk alamat lama tanpa hash.
       - run: cp dist/index.html dist/404.html
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Terbitkan ke branch gh-pages
+        run: |
+          cd dist
+          touch .nojekyll
+          echo "kokurikulum.sekolahtinta.my" > CNAME
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Terbit dari ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages
