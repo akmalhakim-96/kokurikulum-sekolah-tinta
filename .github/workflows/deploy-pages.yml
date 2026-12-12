@@ -28,8 +28,8 @@ jobs:
       - run: bun run test
       - run: bun run build
         env:
-          # Domain sendiri (repo Variable CUSTOM_DOMAIN): laman di akar '/'. Tanpanya: /<nama-repo>/
-          BASE_PATH: ${{ vars.CUSTOM_DOMAIN && '/' || format('/{0}/', github.event.repository.name) }}
+          # Laluan relatif: berfungsi di github.io/<repo>/ dan di domain sendiri tanpa tetapan tambahan.
+          BASE_PATH: ./
           VITE_APPS_SCRIPT_URL: ${{ vars.VITE_APPS_SCRIPT_URL }}
       # Laluan app guna #/... jadi 404.html hanya untuk alamat lama tanpa hash.
       - run: cp dist/index.html dist/404.html
