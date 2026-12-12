@@ -1,0 +1,55 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128;
+    }
+
+    // Health check / connection test collection
+    match /test/{testId} {
+      allow read: if true;
+    }
+
+    // School Community Collections: Shared access for school teachers & administrators
+    match /students/{studentId} {
+      allow read: if true;
+      allow create, update, delete: if isValidId(studentId);
+    }
+
+    match /teachers/{teacherId} {
+      allow read: if true;
+      allow create, update, delete: if isValidId(teacherId);
+    }
+
+    match /schedules/{scheduleId} {
+      allow read: if true;
+      allow create, update, delete: if isValidId(scheduleId);
+    }
+
+    match /reports/{reportId} {
+      allow read: if true;
+      allow create, update, delete: if isValidId(reportId);
+    }
+
+    match /achievements/{achievementId} {
+      allow read: if true;
+      allow create, update, delete: if isValidId(achievementId);
+    }
+
+    match /duty_living_skills/{sessionId} {
+      allow read: if true;
+      allow create, update, delete: if isValidId(sessionId);
+    }
+
+    match /config/{configId} {
+      allow read: if true;
+      allow create, update, delete: if isValidId(configId);
+    }
+  }
+}

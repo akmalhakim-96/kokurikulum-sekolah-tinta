@@ -1,0 +1,8 @@
+{
+  "name": "Sistem Pengurusan Kokurikulum",
+  "description": "Sistem pengurusan dan perancangan kokurikulum bersepadu Sekolah Tinta Glenmarie merangkumi pendaftaran murid, guru penasihat, jadual perjumpaan, kehadiran, dan laporan mingguan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

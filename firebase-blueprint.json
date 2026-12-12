@@ -1,0 +1,165 @@
+{
+  "entities": {
+    "Student": {
+      "title": "Student",
+      "description": "Maklumat murid dan pendaftaran unit kokurikulum serta kehadiran",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "studentId": { "type": "string" },
+        "level": { "type": "string" },
+        "class": { "type": "string" },
+        "gender": { "type": "string" },
+        "uniform": { "type": "string" },
+        "uniformRole": { "type": "string" },
+        "sports": { "type": "string" },
+        "sportsRole": { "type": "string" },
+        "club": { "type": "string" },
+        "clubRole": { "type": "string" },
+        "attendance": { "type": "object" },
+        "attendanceNotes": { "type": "object" },
+        "pajsk": { "type": "object" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "name", "level", "class"]
+    },
+    "Teacher": {
+      "title": "Teacher",
+      "description": "Maklumat guru penasihat dan lantikan unit kokurikulum",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "role": { "type": "string" },
+        "category": { "type": "string" },
+        "assignedUnits": { "type": "array" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "name"]
+    },
+    "ScheduleItem": {
+      "title": "ScheduleItem",
+      "description": "Jadual perjumpaan dan aktiviti kokurikulum",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "target": { "type": "string" },
+        "date": { "type": "string" },
+        "time": { "type": "string" },
+        "venue": { "type": "string" },
+        "notes": { "type": "string" },
+        "sessionNumber": { "type": "number" },
+        "weekNumber": { "type": "number" },
+        "unitAllocations": { "type": "array" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "title", "category", "date"]
+    },
+    "ActivityReport": {
+      "title": "ActivityReport",
+      "description": "Laporan mingguan perjumpaan unit kokurikulum",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "scheduleId": { "type": "string" },
+        "unitName": { "type": "string" },
+        "category": { "type": "string" },
+        "date": { "type": "string" },
+        "presentCount": { "type": "number" },
+        "totalCount": { "type": "number" },
+        "summary": { "type": "string" },
+        "teacherName": { "type": "string" },
+        "photos": { "type": "array" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "scheduleId", "unitName", "category", "date"]
+    },
+    "Achievement": {
+      "title": "Achievement",
+      "description": "Rekod pencapaian dan penglibatan kokurikulum murid",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "studentId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "class": { "type": "string" },
+        "level": { "type": "string" },
+        "activityName": { "type": "string" },
+        "unitType": { "type": "string" },
+        "unitName": { "type": "string" },
+        "category": { "type": "string" },
+        "achievementLevel": { "type": "string" },
+        "rank": { "type": "string" },
+        "marks": { "type": "number" },
+        "date": { "type": "string" },
+        "notes": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "studentId", "activityName"]
+    },
+    "DutyLivingSkill": {
+      "title": "DutyLivingSkill",
+      "description": "Jadual bertugas guru, kelas, aktiviti dan objektif Living Skills",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "tarikh": { "type": "string" },
+        "masa": { "type": "string" },
+        "aktiviti": { "type": "string" },
+        "objektif": { "type": "array" },
+        "bahan": { "type": "string" },
+        "guruPengganti": { "type": "array" },
+        "classAssignments": { "type": "array" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "tarikh"]
+    },
+    "SchoolConfig": {
+      "title": "SchoolConfig",
+      "description": "Tetapan sekolah, penjenamaan, dan sesi akademik",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "branding": { "type": "object" },
+        "academicYear": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id"]
+    }
+  },
+  "firestore": {
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Koleksi rekod murid dan pendaftaran unit serta kehadiran"
+    },
+    "/teachers/{teacherId}": {
+      "schema": { "$ref": "#/entities/Teacher" },
+      "description": "Koleksi data guru penasihat dan penugasan unit"
+    },
+    "/schedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/ScheduleItem" },
+      "description": "Koleksi jadual perjumpaan mingguan mengikut penggal"
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ActivityReport" },
+      "description": "Koleksi laporan aktiviti mingguan yang dihantar oleh guru"
+    },
+    "/achievements/{achievementId}": {
+      "schema": { "$ref": "#/entities/Achievement" },
+      "description": "Koleksi rekod penglibatan dan pencapaian kokurikulum murid"
+    },
+    "/duty_living_skills/{sessionId}": {
+      "schema": { "$ref": "#/entities/DutyLivingSkill" },
+      "description": "Koleksi jadual bertugas guru Duty Living Skills"
+    },
+    "/config/{configId}": {
+      "schema": { "$ref": "#/entities/SchoolConfig" },
+      "description": "Tetapan penjenamaan sekolah dan konfigurasi umum"
+    }
+  }
+}
