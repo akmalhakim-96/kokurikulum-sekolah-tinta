@@ -623,6 +623,9 @@ export default function App() {
   // Auto-sync effect: runs on app load and checks 24-hour cycle
   useEffect(() => {
     const check24HourSync = () => {
+      // Data kini dibaca terus daripada Sheet PANGKALAN DATA melalui Apps Script.
+      // Penyegerakan lama daripada pautan Sheet lain dimatikan supaya tidak menimpa data.
+      return;
       const cfg = googleSheetsConfig;
       const hasAnyUrl = Boolean(
         cfg.clubsUrl ||

@@ -1,4 +1,6 @@
 import React, { useState, useRef } from 'react';
+import SheetLinkCard from './SheetLinkCard';
+import { VIEW_LINKS } from '../sheetsBackend';
 import { 
   Student, 
   Teacher, 
@@ -441,7 +443,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               </span>
             </div>
             <p className="text-xs text-slate-300 mt-0.5">
-              Urus dan tetapkan senarai guru, murid, muat naik fail Excel, dan susun takwim kokurikulum secara berpusat.
+              Semua data guru, murid dan takwim diurus dalam Google Sheet PANGKALAN DATA KOKURIKULUM. Halaman ini memaparkan data terkini daripada Sheet.
             </p>
           </div>
         </div>
@@ -471,7 +473,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           </div>
           <div className="text-2xl font-black text-slate-900 mt-2">{teachers.length}</div>
           <div className="text-[11px] text-indigo-600 font-semibold mt-1 flex items-center gap-1">
-            <span>Urus & Muat Naik Excel</span>
+            <span>Urus dalam Google Sheet</span>
             <span>&rarr;</span>
           </div>
         </div>
@@ -488,7 +490,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           </div>
           <div className="text-2xl font-black text-slate-900 mt-2">{students.length}</div>
           <div className="text-[11px] text-emerald-700 font-semibold mt-1 flex items-center gap-1">
-            <span>Urus & Muat Naik Excel</span>
+            <span>Urus dalam Google Sheet</span>
             <span>&rarr;</span>
           </div>
         </div>
@@ -505,7 +507,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           </div>
           <div className="text-2xl font-black text-slate-900 mt-2">{schedules.length}</div>
           <div className="text-[11px] text-amber-700 font-semibold mt-1 flex items-center gap-1">
-            <span>Rancang & Kemaskini Sesi</span>
+            <span>Urus dalam Google Sheet</span>
             <span>&rarr;</span>
           </div>
         </div>
@@ -539,7 +541,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           }`}
         >
           <UserCheck className="w-4 h-4" />
-          <span>Pengurusan Guru Penasihat & Upload Excel</span>
+          <span>Guru Penasihat</span>
         </button>
 
         <button
@@ -551,7 +553,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           }`}
         >
           <Users className="w-4 h-4" />
-          <span>Pengurusan Murid & Upload Excel</span>
+          <span>Murid</span>
         </button>
 
         <button
@@ -603,51 +605,12 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       {/* SUBTAB 1: GURU PENASIHAT & EXCEL IMPORT */}
       {adminTab === 'guru' && (
         <div className="space-y-5 animate-in fade-in duration-200">
-          {/* Excel Import Card for Teachers - Bento Style */}
-          <div className="bg-gradient-to-r from-indigo-900 to-slate-900 text-white p-5 sm:p-6 rounded-2xl border border-slate-800 shadow-xs">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div className="space-y-1.5 max-w-2xl">
-                <div className="flex items-center gap-2">
-                  <span className="bg-indigo-500/30 text-indigo-300 border border-indigo-400/40 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md">
-                    Import Excel / CSV
-                  </span>
-                  <h3 className="text-base font-bold text-white">
-                    Muat Naik Fail Excel Guru Penasihat
-                  </h3>
-                </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  Sediakan fail Excel mengandungi <strong>ID Guru</strong> (cth: G01, G02 untuk kemudahan guru log masuk), nama guru, jawatan/peranan, unit beruniform, sukan, dan kelab untuk dimuat naik terus ke pangkalan data sekolah tanpa perlu menaip satu demi satu.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  onClick={downloadTeacherExcelTemplate}
-                  className="bg-white/10 hover:bg-white/20 text-white border border-white/25 text-xs font-bold px-3.5 py-2.5 rounded-xl transition flex items-center space-x-1.5 cursor-pointer"
-                  title="Muat turun contoh format fail Excel untuk guru lengkap dengan ruangan ID Guru"
-                >
-                  <Download className="w-4 h-4 text-emerald-400" />
-                  <span>Muat Turun Templat Excel Guru (.xlsx)</span>
-                </button>
-
-                <input
-                  type="file"
-                  ref={teacherFileInputRef}
-                  onChange={handleTeacherFileChange}
-                  accept=".xlsx,.xls,.csv"
-                  className="hidden"
-                />
-
-                <button
-                  onClick={() => teacherFileInputRef.current?.click()}
-                  className="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition flex items-center space-x-1.5 shadow-md cursor-pointer"
-                >
-                  <Upload className="w-4 h-4" />
-                  <span>Pilih Fail Excel / CSV Guru</span>
-                </button>
-              </div>
-            </div>
-          </div>
+          <SheetLinkCard
+            tab="GURU"
+            title="Senarai Guru Penasihat diurus dalam Google Sheet"
+            description={<>Tambah, ubah atau padam guru terus dalam tab <strong>GURU</strong> di Sheet PANGKALAN DATA KOKURIKULUM. App akan membaca perubahan secara automatik (atau tekan Muat Semula). Tiada lagi muat naik Excel.</>}
+            extraLinks={[{ label: 'LIST GURU (paparan)', href: VIEW_LINKS.guru }]}
+          />
 
           {/* Teacher Management Table Card - Bento Style */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4">
@@ -658,7 +621,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   <span>Senarai Guru Penasihat Semasa ({filteredTeachers.length})</span>
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Tambah manual, kemaskini jawatan atau padam rekod guru penasihat.
+                  Data daripada tab GURU dalam Google Sheet.
                 </p>
               </div>
 
@@ -674,13 +637,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   </button>
                 )}
 
-                <button
-                  onClick={onOpenAddTeacher}
-                  className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition flex items-center space-x-1.5 shadow-xs cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>+ Tambah Guru Penasihat (Manual)</span>
-                </button>
+                
               </div>
             </div>
 
@@ -791,51 +748,16 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       {/* SUBTAB 2: PENDAFTARAN MURID & EXCEL IMPORT */}
       {adminTab === 'murid' && (
         <div className="space-y-5 animate-in fade-in duration-200">
-          {/* Excel Import Card for Students - Bento Style */}
-          <div className="bg-gradient-to-r from-emerald-950 to-slate-900 text-white p-5 sm:p-6 rounded-2xl border border-slate-800 shadow-xs">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div className="space-y-1.5 max-w-2xl">
-                <div className="flex items-center gap-2">
-                  <span className="bg-emerald-500/30 text-emerald-300 border border-emerald-400/40 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md">
-                    Import Excel / CSV
-                  </span>
-                  <h3 className="text-base font-bold text-white">
-                    Muat Naik Fail Excel Senarai Murid
-                  </h3>
-                </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  Muat naik fail Excel senarai murid bersama kelas, peringkat, dan pendaftaran unit kokurikulum (Uniform, Sukan, Kelab) untuk kemasukan pukal segera.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  onClick={downloadStudentExcelTemplate}
-                  className="bg-white/10 hover:bg-white/20 text-white border border-white/25 text-xs font-bold px-3.5 py-2.5 rounded-xl transition flex items-center space-x-1.5 cursor-pointer"
-                  title="Muat turun templat Excel rasmi untuk murid"
-                >
-                  <Download className="w-4 h-4 text-emerald-400" />
-                  <span>Muat Turun Templat Excel Murid (.xlsx)</span>
-                </button>
-
-                <input
-                  type="file"
-                  ref={studentFileInputRef}
-                  onChange={handleStudentFileChange}
-                  accept=".xlsx,.xls,.csv"
-                  className="hidden"
-                />
-
-                <button
-                  onClick={() => studentFileInputRef.current?.click()}
-                  className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-4 py-2.5 rounded-xl transition flex items-center space-x-1.5 shadow-md cursor-pointer"
-                >
-                  <Upload className="w-4 h-4" />
-                  <span>Pilih Fail Excel / CSV Murid</span>
-                </button>
-              </div>
-            </div>
-          </div>
+          <SheetLinkCard
+            tab="MURID"
+            title="Senarai Murid diurus dalam Google Sheet"
+            description={<>Daftar murid, kelas dan unit kokurikulum (Beruniform, Sukan, Kelab, Rumah Sukan) terus dalam tab <strong>MURID</strong>. Senarai nama setiap unit akan terbentuk sendiri dalam fail SENARAI NAMA.</>}
+            extraLinks={[
+              { label: 'Senarai Nama Beruniform', href: VIEW_LINKS.beruniform },
+              { label: 'Senarai Nama Sukan', href: VIEW_LINKS.sukan },
+              { label: 'Senarai Nama Kelab', href: VIEW_LINKS.kelab },
+            ]}
+          />
 
           {/* Student Management Table Card - Bento Style */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4">
@@ -846,17 +768,11 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   <span>Senarai Murid Semasa ({filteredStudents.length} orang)</span>
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Daftar murid manual, kemaskini unit kokurikulum dan peranan jawatan, atau padam rekod murid.
+                  Data daripada tab MURID dalam Google Sheet.
                 </p>
               </div>
 
-              <button
-                onClick={onOpenAddStudent}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition flex items-center space-x-1.5 shadow-xs cursor-pointer self-start md:self-auto"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>+ Daftar Murid Baru (Manual)</span>
-              </button>
+              
             </div>
 
             {/* Filter & Search Bar */}
@@ -992,50 +908,12 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       {adminTab === 'takwim' && (
         <div className="space-y-5 animate-in fade-in duration-200">
           
-          {/* EXCEL IMPORT / EXPORT BANNER FOR JADUAL & TAKWIM */}
-          <div className="bg-amber-50/80 border border-amber-200/90 rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xs">
-            <div className="flex items-center gap-3.5">
-              <div className="p-3 bg-amber-600 text-white rounded-xl shadow-xs shrink-0">
-                <FileSpreadsheet className="w-5 h-5" />
-              </div>
-              <div>
-                <h4 className="font-extrabold text-slate-900 text-xs sm:text-sm">
-                  Pengurusan Takwim Mingguan Melalui Fail Excel (.xlsx)
-                </h4>
-                <p className="text-[11px] text-slate-600 mt-0.5 max-w-xl">
-                  Muat naik fail jadual yang mengandungi tarikh, masa Sekolah Rendah/Menengah, serta perincian penempatan lokasi setiap aktiviti unit kokurikulum.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button
-                onClick={downloadWeeklyScheduleExcelTemplate}
-                className="bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 shadow-2xs cursor-pointer"
-                title="Muat turun templat takwim mingguan rasmi Sekolah Tinta"
-              >
-                <Download className="w-3.5 h-3.5 text-amber-700" />
-                <span>Templat Takwim (.xlsx)</span>
-              </button>
-
-              <button
-                onClick={() => scheduleFileInputRef.current?.click()}
-                className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition flex items-center space-x-1.5 shadow-xs cursor-pointer"
-                title="Muat naik fail Excel jadual takwim"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                <span>Muat Naik Fail Excel</span>
-              </button>
-
-              <input
-                ref={scheduleFileInputRef}
-                type="file"
-                accept=".xlsx,.xls,.csv"
-                onChange={handleScheduleFileChange}
-                className="hidden"
-              />
-            </div>
-          </div>
+          <SheetLinkCard
+            tab="TAKWIM"
+            title="Takwim Perjumpaan diurus dalam Google Sheet"
+            description={<>Satu baris bagi setiap unit dalam setiap sesi di tab <strong>TAKWIM</strong> (ID SESI, MINGGU, TARIKH, KATEGORI, NAMA UNIT, TEMPAT). Fail TAKWIM (paparan) menyusun sesi ikut bulan dengan warna.</>}
+            extraLinks={[{ label: 'TAKWIM ikut bulan (paparan)', href: VIEW_LINKS.takwim }]}
+          />
 
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4">
@@ -1045,17 +923,11 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   <span>Pengurusan Takwim Perjumpaan Kokurikulum ({schedules.length} sesi)</span>
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Tambah perjumpaan baru, kemaskini tarikh/masa/zon tempat, atau padam sesi takwim.
+                  Data daripada tab TAKWIM dalam Google Sheet.
                 </p>
               </div>
 
-              <button
-                onClick={onOpenAddSchedule}
-                className="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition flex items-center space-x-1.5 shadow-xs cursor-pointer self-start md:self-auto"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>+ Rancang Perjumpaan Baru</span>
-              </button>
+              
             </div>
 
             {/* Schedule Table */}

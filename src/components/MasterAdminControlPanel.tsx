@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { sheetTabUrl, VIEW_LINKS } from '../sheetsBackend';
 import { 
   Crown, 
   Shield, 
@@ -862,301 +863,41 @@ export const MasterAdminControlPanel: React.FC<MasterAdminControlPanelProps> = (
         </div>
       </div>
 
-      {/* SECTION 2: Penyegerakan Google Sheets & Drive (Live Cloud Sync) */}
+      {/* SECTION 2: Sumber data = Google Sheet + Drive (tiada lagi pautan / Excel) */}
       <div className="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="px-6 py-4 bg-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="flex items-center space-x-2">
-            <FileSpreadsheet className="w-5 h-5 text-emerald-400" />
-            <h3 className="font-bold text-sm sm:text-base">Penyegerakan Google Sheets & Drive (Live Cloud Sync)</h3>
-          </div>
-          <span className="text-[11px] text-emerald-400 font-bold bg-emerald-950/80 px-2.5 py-1 rounded-full border border-emerald-800 flex items-center gap-1 self-start sm:self-auto">
-            <Globe className="w-3 h-3" />
-            <span>Sambungan Langsung Google Cloud</span>
-          </span>
+        <div className="px-6 py-4 bg-slate-900 text-white flex items-center space-x-2">
+          <FileSpreadsheet className="w-5 h-5 text-emerald-400" />
+          <h3 className="font-bold text-sm sm:text-base">Pangkalan Data: Google Sheet & Drive</h3>
         </div>
-
-        <div className="p-6 space-y-6">
-          {/* Guide Banner */}
-          <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 text-xs text-slate-700 space-y-2">
-            <div className="flex items-center gap-2 text-emerald-900 font-black text-sm">
-              <Sparkles className="w-4 h-4 text-emerald-600" />
-              <span>Kemaskini Automatik Tanpa Perlu Masuk Manual</span>
-            </div>
-            <p className="leading-relaxed">
-              Anda boleh memasukkan pautan Google Sheets atau Google Drive untuk setiap kategori di bawah. Sebarang penambahan murid, pertukaran guru, jadual perjumpaan, atau tugasan <strong>Duty Living Skills</strong> dalam Google Sheets akan disegerakkan terus ke dalam sistem ini secara automatik atau dengan 1 klik!
-            </p>
-            <div className="pt-2 border-t border-emerald-200/80 flex flex-wrap items-center gap-4 text-[11px] text-emerald-800 font-medium">
-              <span className="font-bold">💡 Cara Perkongsian di Google Drive:</span>
-              <span>1. Tekan butang <strong>&quot;Share&quot;</strong> di Google Sheets.</span>
-              <span>2. Tukar capaian kepada <strong>&quot;Anyone with the link can view&quot;</strong> (Sesiapa mempunyai pautan boleh melihat).</span>
-              <span>3. Salin pautan dan tampal ke ruangan di bawah.</span>
-            </div>
+        <div className="p-6 space-y-4 text-xs text-slate-700">
+          <p className="leading-relaxed">
+            Semua data app disimpan dalam Sheet <strong>PANGKALAN DATA KOKURIKULUM</strong> dan bukti sijil dalam folder Drive <strong>BUKTI KOKURIKULUM</strong>.
+            Tidak perlu lagi tampal pautan atau muat naik Excel: ubah terus dalam Sheet dan app akan membaca perubahan itu.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {[
+              { label: 'Sheet PANGKALAN DATA (semua tab)', href: sheetTabUrl() },
+              { label: 'Tab TETAPAN (nama unit, emel penyelaras)', href: sheetTabUrl('TETAPAN') },
+              { label: 'Tab LOG (siapa ubah apa)', href: sheetTabUrl('LOG') },
+              { label: 'Folder SISTEM KOKURIKULUM', href: VIEW_LINKS.folder },
+              { label: 'Folder BUKTI KOKURIKULUM (sijil murid)', href: VIEW_LINKS.bukti },
+              { label: 'TAKWIM ikut bulan (paparan)', href: VIEW_LINKS.takwim },
+              { label: 'Senarai Nama Beruniform', href: VIEW_LINKS.beruniform },
+              { label: 'Senarai Nama Sukan', href: VIEW_LINKS.sukan },
+              { label: 'Senarai Nama Kelab', href: VIEW_LINKS.kelab },
+            ].map((l) => (
+              <a
+                key={l.label}
+                href={l.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="p-3 rounded-xl border border-emerald-200 bg-emerald-50/60 hover:bg-emerald-100 font-bold text-emerald-900 flex items-center gap-2"
+              >
+                <Globe className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>{l.label}</span>
+              </a>
+            ))}
           </div>
-
-          <form onSubmit={(e) => { e.preventDefault(); handleSaveGoogleSheetsConfig(); }} className="space-y-5">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* 1. Kelab & Persatuan */}
-              <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-black text-slate-800 flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-purple-500"></span>
-                    <span>1. Kelab & Persatuan</span>
-                  </label>
-                  {clubsUrl && parseGoogleDriveOrSheetUrl(clubsUrl).isValid && (
-                    <a
-                      href={parseGoogleDriveOrSheetUrl(clubsUrl).editUrl || clubsUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-[10px] font-bold text-blue-600 hover:underline flex items-center gap-0.5"
-                    >
-                      <span>Buka Sheet</span>
-                      <ExternalLink className="w-2.5 h-2.5" />
-                    </a>
-                  )}
-                </div>
-                <p className="text-[11px] text-slate-500">
-                  Fail Google Sheets mengandungi senarai ahli (cth: tab KELAB MEDIA, USAHAWAN MUDA, dsb.)
-                </p>
-                <div className="relative">
-                  <input
-                    type="url"
-                    value={clubsUrl}
-                    onChange={(e) => setClubsUrl(e.target.value)}
-                    placeholder="https://docs.google.com/spreadsheets/d/..."
-                    className="w-full p-2.5 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 bg-white"
-                  />
-                </div>
-              </div>
-
-              {/* 2. Unit Beruniform (Kokurikulum) */}
-              <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-black text-slate-800 flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                    <span>2. Kokurikulum (Unit Beruniform)</span>
-                  </label>
-                  {uniformUrl && parseGoogleDriveOrSheetUrl(uniformUrl).isValid && (
-                    <a
-                      href={parseGoogleDriveOrSheetUrl(uniformUrl).editUrl || uniformUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-[10px] font-bold text-blue-600 hover:underline flex items-center gap-0.5"
-                    >
-                      <span>Buka Sheet</span>
-                      <ExternalLink className="w-2.5 h-2.5" />
-                    </a>
-                  )}
-                </div>
-                <p className="text-[11px] text-slate-500">
-                  Fail Google Sheets murid bagi Pengakap, BSMM, Kadet Remaja Sekolah, dsb.
-                </p>
-                <div className="relative">
-                  <input
-                    type="url"
-                    value={uniformUrl}
-                    onChange={(e) => setUniformUrl(e.target.value)}
-                    placeholder="https://docs.google.com/spreadsheets/d/..."
-                    className="w-full p-2.5 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 bg-white"
-                  />
-                </div>
-              </div>
-
-              {/* 3. Sukan & Permainan */}
-              <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-black text-slate-800 flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-amber-500"></span>
-                    <span>3. Sukan & Permainan</span>
-                  </label>
-                  {sportsUrl && parseGoogleDriveOrSheetUrl(sportsUrl).isValid && (
-                    <a
-                      href={parseGoogleDriveOrSheetUrl(sportsUrl).editUrl || sportsUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-[10px] font-bold text-blue-600 hover:underline flex items-center gap-0.5"
-                    >
-                      <span>Buka Sheet</span>
-                      <ExternalLink className="w-2.5 h-2.5" />
-                    </a>
-                  )}
-                </div>
-                <p className="text-[11px] text-slate-500">
-                  Fail Google Sheets murid bagi Bola Sepak, Badminton, Pickleball, Memanah, dsb.
-                </p>
-                <div className="relative">
-                  <input
-                    type="url"
-                    value={sportsUrl}
-                    onChange={(e) => setSportsUrl(e.target.value)}
-                    placeholder="https://docs.google.com/spreadsheets/d/..."
-                    className="w-full p-2.5 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 bg-white"
-                  />
-                </div>
-              </div>
-
-              {/* 4. Senarai Guru Penasihat */}
-              <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-black text-slate-800 flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-blue-500"></span>
-                    <span>4. Senarai Nama Guru Penasihat</span>
-                  </label>
-                  {teachersUrl && parseGoogleDriveOrSheetUrl(teachersUrl).isValid && (
-                    <a
-                      href={parseGoogleDriveOrSheetUrl(teachersUrl).editUrl || teachersUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-[10px] font-bold text-blue-600 hover:underline flex items-center gap-0.5"
-                    >
-                      <span>Buka Sheet</span>
-                      <ExternalLink className="w-2.5 h-2.5" />
-                    </a>
-                  )}
-                </div>
-                <p className="text-[11px] text-slate-500">
-                  Google Sheets mengandungi lajur: ID Guru, Nama, Kelab, Koko, Sukan, Jawatan.
-                </p>
-                <div className="relative">
-                  <input
-                    type="url"
-                    value={teachersUrl}
-                    onChange={(e) => setTeachersUrl(e.target.value)}
-                    placeholder="https://docs.google.com/spreadsheets/d/..."
-                    className="w-full p-2.5 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 bg-white"
-                  />
-                </div>
-              </div>
-
-              {/* 5. Jadual & Tempat Perjumpaan */}
-              <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-black text-slate-800 flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-indigo-500"></span>
-                    <span>5. Jadual dan Tempat Perjumpaan</span>
-                  </label>
-                  {scheduleUrl && parseGoogleDriveOrSheetUrl(scheduleUrl).isValid && (
-                    <a
-                      href={parseGoogleDriveOrSheetUrl(scheduleUrl).editUrl || scheduleUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-[10px] font-bold text-blue-600 hover:underline flex items-center gap-0.5"
-                    >
-                      <span>Buka Sheet</span>
-                      <ExternalLink className="w-2.5 h-2.5" />
-                    </a>
-                  )}
-                </div>
-                <p className="text-[11px] text-slate-500">
-                  Google Sheets mengandungi tarikh perjumpaan mingguan, masa dan lokasi perjumpaan unit.
-                </p>
-                <div className="relative">
-                  <input
-                    type="url"
-                    value={scheduleUrl}
-                    onChange={(e) => setScheduleUrl(e.target.value)}
-                    placeholder="https://docs.google.com/spreadsheets/d/..."
-                    className="w-full p-2.5 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 bg-white"
-                  />
-                </div>
-              </div>
-
-              {/* 6. Duty Living Skill */}
-              <div className="p-4 rounded-2xl border border-emerald-300 bg-emerald-50/50 space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-black text-emerald-950 flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
-                    <span>6. Duty Living Skill</span>
-                  </label>
-                  {dutyLivingSkillUrl && parseGoogleDriveOrSheetUrl(dutyLivingSkillUrl).isValid && (
-                    <a
-                      href={parseGoogleDriveOrSheetUrl(dutyLivingSkillUrl).editUrl || dutyLivingSkillUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-[10px] font-bold text-emerald-700 hover:underline flex items-center gap-0.5"
-                    >
-                      <span>Buka Sheet</span>
-                      <ExternalLink className="w-2.5 h-2.5" />
-                    </a>
-                  )}
-                </div>
-                <p className="text-[11px] text-emerald-800">
-                  Google Sheets jadual Duty Living Skills (Tarikh, Masa, Kelas, Guru Bertugas, Aktiviti, Objektif, Bahan, Pengganti).
-                </p>
-                <div className="relative">
-                  <input
-                    type="url"
-                    value={dutyLivingSkillUrl}
-                    onChange={(e) => setDutyLivingSkillUrl(e.target.value)}
-                    placeholder="https://docs.google.com/spreadsheets/d/..."
-                    className="w-full p-2.5 rounded-xl border border-emerald-300 text-xs focus:ring-2 focus:ring-emerald-500 bg-white"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Options & Action Buttons */}
-            <div className="p-4 rounded-2xl bg-slate-100 flex flex-col gap-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <label className="flex items-center space-x-2.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={autoSyncEvery24Hours}
-                    onChange={(e) => setAutoSyncEvery24Hours(e.target.checked)}
-                    className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300"
-                  />
-                  <div>
-                    <span className="text-xs font-black text-slate-800 block">
-                      Segerak Automatik Setiap 24 Jam (Disyorkan)
-                    </span>
-                    <span className="text-[11px] text-slate-500">
-                      Sistem akan menyemak dan mengemaskini data daripada Google Sheets secara automatik setiap 24 jam.
-                    </span>
-                  </div>
-                </label>
-
-                {googleSheetsConfig.lastSyncedAt && (
-                  <span className="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl font-mono font-bold shrink-0 self-start sm:self-auto">
-                    Terakhir disegerak: {googleSheetsConfig.lastSyncedAt}
-                  </span>
-                )}
-              </div>
-
-              <div className="pt-2 border-t border-slate-200/80">
-                <label className="flex items-center space-x-2.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={autoSyncOnLoad}
-                    onChange={(e) => setAutoSyncOnLoad(e.target.checked)}
-                    className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
-                  />
-                  <span className="text-xs font-bold text-slate-700">
-                    Segerak juga setiap kali laman web dibuka semula
-                  </span>
-                </label>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => handleSaveGoogleSheetsConfig()}
-                className="px-5 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs transition cursor-pointer flex items-center gap-1.5"
-              >
-                <Check className="w-4 h-4 text-emerald-600" />
-                <span>Simpan Pautan Sahaja</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleSaveAndSync}
-                disabled={isSyncingSheets}
-                className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-black text-xs transition shadow-md flex items-center gap-2 cursor-pointer"
-              >
-                <RefreshCw className={`w-4 h-4 ${isSyncingSheets ? 'animate-spin' : ''}`} />
-                <span>{isSyncingSheets ? 'Sedang Menyegerak Data...' : '⚡ Simpan & Segerak Semua Data Sekarang'}</span>
-              </button>
-            </div>
-          </form>
         </div>
       </div>
 
