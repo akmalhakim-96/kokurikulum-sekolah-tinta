@@ -125,7 +125,7 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({
           <a href="#/semakan" onClick={onClose} className="p-3 rounded-2xl border border-violet-200 bg-violet-50 text-violet-800 text-xs font-black text-center">
             Semakan Penyelaras
           </a>
-          <a href="https://ibubapa.sekolahtinta.my/" target="_blank" rel="noopener noreferrer" onClick={onClose} className="p-3 rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-black text-center">
+          <a href="https://kokurikulumpajsk.sekolahtinta.my/" target="_blank" rel="noopener noreferrer" onClick={onClose} className="p-3 rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-black text-center">
             Portal Ibu Bapa
           </a>
         </div>

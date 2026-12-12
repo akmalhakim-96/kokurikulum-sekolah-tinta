@@ -8,7 +8,7 @@ import './index.css';
 // Laluan berasaskan hash supaya berfungsi pada mana-mana hosting statik:
 //   (utama)   -> App guru (perlu kod guru jika Script Property GURU_KOD ditetapkan)
 //   #/semakan -> Semakan Penyelaras Kokurikulum
-// Portal ibu bapa ialah laman berasingan: repo portal-ibubapa-sekolah-tinta.
+// Portal ibu bapa ialah laman berasingan: repo kokurikulum-sekolah-tinta-ibubapa.
 function Root() {
   const [hash, setHash] = useState(window.location.hash);
   useEffect(() => {

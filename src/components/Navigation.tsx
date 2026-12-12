@@ -220,7 +220,7 @@ export const Navigation: React.FC<NavigationProps> = ({
           )}
           {[
             { href: '#/semakan', label: 'Semakan Penyelaras', icon: <ClipboardList className="w-4 h-4" /> },
-            { href: 'https://ibubapa.sekolahtinta.my/', label: 'Portal Ibu Bapa (laman ibu bapa)', icon: <HeartHandshake className="w-4 h-4" /> },
+            { href: 'https://kokurikulumpajsk.sekolahtinta.my/', label: 'Portal Ibu Bapa (laman ibu bapa)', icon: <HeartHandshake className="w-4 h-4" /> },
           ].map((l) => (
             <a
               key={l.href}

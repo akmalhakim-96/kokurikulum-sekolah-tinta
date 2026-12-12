@@ -41,7 +41,7 @@ Salin juga fail **LogMasuk.gs** dan **SemakanAI.gs** ke projek Apps Script.
 - **Penyelaras** (halaman `#/semakan`): satu kata laluan. Apps Script > Project Settings >
   Script Properties > tambah `PENYELARAS_PASSWORD` (sekurang-kurangnya 8 aksara).
   Hanya penyelaras yang log masuk boleh meluluskan / menolak hantaran ibu bapa.
-- **Ibu bapa** (laman berasingan, repo `portal-ibubapa-sekolah-tinta`, `ibubapa.sekolahtinta.my`): cari nama anak dan taip **No. KP / MyKid anak**
+- **Ibu bapa** (laman berasingan, repo `kokurikulum-sekolah-tinta-ibubapa`, `kokurikulumpajsk.sekolahtinta.my`): cari nama anak dan taip **No. KP / MyKid anak**
   (lajur MURID `NO. KP / MYKID`). Tiada pendaftaran. Seorang ibu bapa boleh tambah
   beberapa anak. 5 cubaan salah = dikunci 30 minit.
 - Sesi disimpan sebagai token bertandatangan (Script Property `SESSION_SECRET`, dicipta

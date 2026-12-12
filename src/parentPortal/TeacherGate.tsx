@@ -68,7 +68,7 @@ export const TeacherGate: React.FC<{ children: React.ReactNode }> = ({ children 
           <KeyRound className="w-4 h-4" /> {busy ? 'Menyemak...' : 'Masuk'}
         </button>
         <p className="text-center text-xs">
-          <a href="https://ibubapa.sekolahtinta.my/" className="text-blue-600 font-bold">Ibu bapa? Ke Portal Ibu Bapa</a>
+          <a href="https://kokurikulumpajsk.sekolahtinta.my/" className="text-blue-600 font-bold">Ibu bapa? Ke Portal Ibu Bapa</a>
         </p>
       </form>
     </PortalShell>
