@@ -60,11 +60,12 @@ import {
   deleteScheduleFromCloud,
   syncReportToCloud,
   syncAchievementToCloud,
+  syncAchievementsDiff,
   syncBrandingToCloud,
   syncMasterUnitsToCloud,
   syncBatchDutyLivingSkillsToCloud,
   isCloudDatabaseEmpty
-} from './firebase';
+} from './sheetsBackend';
 
 import { Header } from './components/Header';
 import { Navigation, TabType } from './components/Navigation';
@@ -175,7 +176,8 @@ export default function App() {
   const handleSaveAchievements = (records: StudentAchievementRecord[]) => {
     setAchievements(records);
     localStorage.setItem('tinta_achievements', JSON.stringify(records));
-    records.forEach((r) => syncAchievementToCloud(r).catch(console.error));
+    // Hanya rekod yang berubah atau dipadam dihantar ke Sheet.
+    syncAchievementsDiff(records).catch(console.error);
   };
 
   // UI States
@@ -298,7 +300,7 @@ export default function App() {
     setDutyLivingSkills(newSessions);
     localStorage.setItem('tinta_duty_living_skills', JSON.stringify(newSessions));
     syncBatchDutyLivingSkillsToCloud(newSessions).catch((err) => {
-      console.warn('Gagal menyegerak Duty Living Skills ke Firestore:', err);
+      console.warn('Gagal menyimpan Duty Living Skills ke Google Sheet:', err);
     });
   };
 
@@ -822,7 +824,8 @@ export default function App() {
         const unsubBranding = subscribeToBranding(
           (cloudBranding) => {
             if (cloudBranding && cloudBranding.schoolName) {
-              setBranding(cloudBranding);
+              // Gabung dengan nilai sedia ada: medan yang kosong dalam TETAPAN tidak memadam reka bentuk asal.
+              setBranding((prev) => ({ ...prev, ...cloudBranding }));
             }
           },
           (err) => console.warn('Branding sync notice:', err.message)
@@ -902,7 +905,7 @@ export default function App() {
         ...achievements.map((a) => syncAchievementToCloud(a))
       ]);
       setCloudStatus('connected');
-      showToast('Semua data sistem berjaya disegerakkan ke Google Cloud Firestore!', 'success');
+      showToast('Semua data sistem berjaya disimpan ke Google Sheet sekolah!', 'success');
     } catch (err) {
       console.error('Sync all error:', err);
       setCloudStatus('error');
