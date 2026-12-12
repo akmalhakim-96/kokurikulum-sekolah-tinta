@@ -42,7 +42,8 @@ Salin juga fail **LogMasuk.gs** dan **SemakanAI.gs** ke projek Apps Script.
   Script Properties > tambah `PENYELARAS_PASSWORD` (sekurang-kurangnya 8 aksara).
   Hanya penyelaras yang log masuk boleh meluluskan / menolak hantaran ibu bapa.
 - **Ibu bapa** (laman berasingan, repo `kokurikulum-sekolah-tinta-ibubapa`, `kokurikulumpajsk.sekolahtinta.my`): cari nama anak dan taip **No. KP / MyKid anak**
-  (lajur MURID `NO. KP / MYKID`). Tiada pendaftaran. Seorang ibu bapa boleh tambah
+  (Sheet **LIST PELAJAR SEKOLAH TINTA**, tab LIST MURID SEKOLAH TINTA, lajur KAD PENGENALAN;
+  `SENARAI_MURID_ID` dalam Code.gs. Murid tab MURID yang tiada di situ juga dicari). Tiada pendaftaran. Seorang ibu bapa boleh tambah
   beberapa anak. 5 cubaan salah = dikunci 30 minit.
 - Sesi disimpan sebagai token bertandatangan (Script Property `SESSION_SECRET`, dicipta
   sendiri). Padam property itu untuk log keluar semua orang.

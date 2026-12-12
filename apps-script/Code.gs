@@ -387,15 +387,60 @@ function folderByName_(parent, name) {
   return it.hasNext() ? it.next() : parent.createFolder(name);
 }
 
+// ---------------------------------------------------------------- Senarai murid (ibu bapa)
+
+// Sheet "LIST PELAJAR SEKOLAH TINTA" (senarai rasmi sekolah) digunakan untuk ibu bapa
+// mencari nama anak dan mengesahkan No. KP. Lajur: ID MURID, NAMA MURID, KELAS,
+// KAD PENGENALAN, PERINGKAT. Kosongkan ID untuk guna tab MURID sahaja.
+var SENARAI_MURID_ID = '1N03oo5Eja14nD93yqtobRPHWd9g_2_qBfIiygqLORgc';
+var SENARAI_MURID_TAB = 'LIST MURID SEKOLAH TINTA';
+
+/**
+ * Murid dalam bentuk lajur tab MURID ('ID MURID','NAMA PENUH','KELAS','NO. KP / MYKID','TAHAP').
+ * Senarai sekolah didahulukan; murid tab MURID yang tiada dalam senarai itu ditambah.
+ */
+function allStudents_() {
+  var out = [], seen = {};
+  if (SENARAI_MURID_ID) {
+    var sh = SpreadsheetApp.openById(SENARAI_MURID_ID).getSheetByName(SENARAI_MURID_TAB);
+    var values = sh ? sh.getDataRange().getValues() : [];
+    var head = (values[0] || []).map(function (h) { return String(h).trim().toUpperCase(); });
+    var col = function (name) { return head.indexOf(name); };
+    var cId = col('ID MURID'), cNama = col('NAMA MURID'), cKelas = col('KELAS'), cKp = col('KAD PENGENALAN'), cTahap = col('PERINGKAT');
+    for (var r = 1; r < values.length; r++) {
+      var id = String(values[r][cId] || '').trim();
+      if (!id || seen[id]) continue;
+      seen[id] = true;
+      out.push({
+        'ID MURID': id,
+        'NAMA PENUH': String(values[r][cNama] || '').trim(),
+        'KELAS': String(values[r][cKelas] || '').trim(),
+        'NO. KP / MYKID': cKp >= 0 ? values[r][cKp] : '',
+        'TAHAP': cTahap >= 0 ? String(values[r][cTahap] || '').trim() : ''
+      });
+    }
+  }
+  readTab_('MURID').forEach(function (m) {
+    var id = String(m['ID MURID'] || '').trim();
+    if (id && !seen[id]) { seen[id] = true; out.push(m); }
+  });
+  return out;
+}
+
+function findStudent_(studentId) {
+  var id = String(studentId || '').trim();
+  return allStudents_().filter(function (m) { return String(m['ID MURID']) === id; })[0];
+}
+
 /** Folder bukti murid: BUKTI KOKURIKULUM <tahun>/<KELAS>/<ID - NAMA>. */
 function studentFolder_(studentId) {
   var settings = readSettings_();
   var root = DriveApp.getFolderById(String(settings['ID FOLDER BUKTI']));
-  var murid = readTab_('MURID').filter(function (m) { return String(m['ID MURID']) === String(studentId); })[0];
+  var murid = findStudent_(studentId);
   if (!murid) throw new Error('Murid tidak dijumpai: ' + studentId);
   var kelas = folderByName_(root, String(murid['KELAS'] || 'TANPA KELAS').toUpperCase());
   var folder = folderByName_(kelas, studentId + ' - ' + murid['NAMA PENUH']);
-  if (!murid['FOLDER BUKTI']) {
+  if (!murid['FOLDER BUKTI'] && readTab_('MURID').some(function (m) { return String(m['ID MURID']) === String(studentId); })) {
     upsertRows_('MURID', ['ID MURID'], [{ 'ID MURID': studentId, 'FOLDER BUKTI': folder.getUrl() }]);
   }
   return folder;
@@ -505,7 +550,7 @@ function read_(who, action, p) {
     var q = String(p.q || '').toUpperCase().trim();
     if (q.length < 3) return { ok: true, results: [] };
     var words = q.split(/\s+/);
-    var results = readTab_('MURID').filter(function (m) {
+    var results = allStudents_().filter(function (m) {
       var n = String(m['NAMA PENUH']).toUpperCase();
       return words.every(function (w) { return n.indexOf(w) >= 0; });
     }).slice(0, 15).map(function (m) {
