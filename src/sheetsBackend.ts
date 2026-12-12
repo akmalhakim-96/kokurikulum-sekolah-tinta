@@ -52,6 +52,36 @@ export function setBackendUrl(url: string) {
   localStorage.setItem(URL_STORAGE_KEY, url.trim());
 }
 
+// ---------------------------------------------------------------- Pautan ke Google Sheet / Drive
+// Pentadbir mengurus data terus dalam Sheet ini. App hanya membaca dan menulis melalui Apps Script.
+export const SHEET_ID: string =
+  ((import.meta as any).env?.VITE_SHEET_ID as string | undefined) || '19F_10i0rkYUtcHAyV4k0dAaYu9PTUt7XEq0QSo_XH1c';
+const SHEET_GIDS: Record<string, number> = {
+  PANDUAN: 0, TETAPAN: 1, MURID: 2, GURU: 3, TAKWIM: 4, KEHADIRAN: 5, 'LAPORAN UNIT': 6, ACARA: 7,
+  PENCAPAIAN: 8, 'RUMUSAN PAJSK': 9, LOG: 10, 'LAPORAN AKTIVITI': 11, 'DUTY LIVING SKILLS': 12,
+  'IBU BAPA': 13, HEBAHAN: 14,
+};
+/** Pautan terus ke tab dalam Sheet PANGKALAN DATA KOKURIKULUM. */
+export function sheetTabUrl(tab?: string): string {
+  const base = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit`;
+  const gid = tab !== undefined ? SHEET_GIDS[tab] : undefined;
+  return gid === undefined ? base : `${base}#gid=${gid}`;
+}
+/** Fail paparan (dikemas kini sendiri daripada Sheet utama) dan folder Drive. */
+export const VIEW_LINKS = {
+  folder: 'https://drive.google.com/drive/folders/1wSaBCMbUYUGHrRWtYu5p4OaQIAg4ab1W',
+  bukti: 'https://drive.google.com/drive/folders/1om2dcLGlyVLDEZ_fqBgvfhlFV9QhtRqo',
+  takwim: 'https://docs.google.com/spreadsheets/d/1Gz-7B6D-nvhjVI0TCCtOSCUp7UNTnZIGMELiipnr9iw/edit',
+  beruniform: 'https://docs.google.com/spreadsheets/d/1gV6goCzZZTbu3ZeKSOJNE5KS2KSz-bWGOKBjRzcVus4/edit',
+  sukan: 'https://docs.google.com/spreadsheets/d/17JpEOR6qhGhzdrzRfZjEQsUbvfDRVfkdYejtBH6RXuY/edit',
+  kelab: 'https://docs.google.com/spreadsheets/d/1lb3JwEW65exbrSIGZVylxvE_2fwg69AyjJjfvljmJdU/edit',
+  guru: 'https://docs.google.com/spreadsheets/d/1r_uZ8pJt2VO5e6MsAGXEimAefnsKHnAM5sYh0LWmAMw/edit',
+};
+/** Muat semula data daripada Sheet sekarang (selepas pentadbir mengubah Sheet). */
+export async function refreshFromSheet(): Promise<void> {
+  await refresh();
+}
+
 let idToken: string | null = null;
 /** Token sesi (apps-script/LogMasuk.gs). App guru tidak log masuk; token hanya untuk penyelaras. */
 export function setIdToken(token: string | null) {
