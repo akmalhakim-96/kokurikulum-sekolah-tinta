@@ -30,19 +30,21 @@ Pilih salah satu:
 - **Cepat (setiap pelayar)**: buka app sekali dengan
   `https://<alamat-app>/?apps_script=<Web app URL>`. URL disimpan dalam pelayar itu.
 
-## 3. Keselamatan (penting)
+## 3. Keselamatan dan log masuk (tanpa Google Cloud)
 
-- Selagi **TETAPAN > GOOGLE CLIENT ID** kosong, skrip berjalan dalam **mod terbuka**:
-  sesiapa yang tahu URL Web App boleh membaca dan menulis data (sama seperti Firebase lama).
-  Jangan kongsi URL ini di luar guru.
-- Untuk mengunci, cipta OAuth Client ID (jenis *Web application*) di Google Cloud Console,
-  masukkan alamat app sebagai *Authorized JavaScript origin*, dan tampal Client ID itu ke
-  TETAPAN. Selepas itu setiap pengguna mesti log masuk dengan Google:
-  - **admin**: emel dalam TETAPAN *EMEL PENYELARAS*, atau GURU dengan PERANAN DALAM APP
-    = MASTER ADMIN / ADMIN / PENYELARAS
-  - **guru**: emel lain dalam tab GURU
-  - **ibubapa**: emel dalam tab IBU BAPA dengan STATUS AKAUN = AKTIF
-  (Butang Log Masuk Google dalam app belum dibina; ia langkah seterusnya.)
+Salin juga fail **LogMasuk.gs** dan **SemakanAI.gs** ke projek Apps Script.
+
+- **Guru**: tiada log masuk. App guru boleh membaca dan menulis data biasa
+  (seperti Firebase lama), jadi jangan kongsi URL Web App di luar guru. Guru **tidak**
+  menerima No. KP murid dan tidak boleh mengubah atau meluluskan hantaran ibu bapa.
+- **Penyelaras** (halaman `#/semakan`): satu kata laluan. Apps Script > Project Settings >
+  Script Properties > tambah `PENYELARAS_PASSWORD` (sekurang-kurangnya 8 aksara).
+  Hanya penyelaras yang log masuk boleh meluluskan / menolak hantaran ibu bapa.
+- **Ibu bapa** (halaman `#/ibubapa`): cari nama anak dan taip **No. KP / MyKid anak**
+  (lajur MURID `NO. KP / MYKID`). Tiada pendaftaran. Seorang ibu bapa boleh tambah
+  beberapa anak. 5 cubaan salah = dikunci 30 minit.
+- Sesi disimpan sebagai token bertandatangan (Script Property `SESSION_SECRET`, dicipta
+  sendiri). Padam property itu untuk log keluar semua orang.
 - Kata laluan admin dalam kod app (AdminLoginModal.tsx, App.tsx) masih tertulis dalam kod.
 
 ## 4. Peraturan Sheet
@@ -57,18 +59,19 @@ Pilih salah satu:
 ## 5. API (untuk pembangun)
 
 Semua panggilan: `POST <URL>` dengan `Content-Type: text/plain` dan badan JSON
-`{ "action": "...", "idToken": "<pilihan>", ... }`. Jawapan sentiasa `{ ok: true|false, error?, ... }`.
+`{ "action": "...", "idToken": "<token sesi, pilihan>", ... }`. Jawapan sentiasa `{ ok: true|false, error?, ... }`.
 
 | action | siapa | parameter | jawapan |
 |---|---|---|---|
 | `ping` (GET) | semua | | `{ok,time}` |
-| `whoami` | semua | | `{role,email}` |
-| `getAll` | guru, admin | | `{data:{MURID:[...],GURU,...,TETAPAN:{},UNIT:[{name,category}]}}` |
-| `searchStudents` | log masuk | `q` (min 3 huruf) | `{results:[{id,name,kelas}]}` (tiada No. KP) |
-| `getParentData` | ibubapa (admin: `studentIds` "TS1,TS2") | | `{links:[{studentId,studentName,kelas,relation,status,registeredAt}] (semua status, emel sendiri sahaja), children:[{id,name,kelas,tahap}], achievements:[baris PENCAPAIAN]}` |
-| `registerParent` | log masuk | `studentId, parentName, relation, phone` | baris IBU BAPA, STATUS = MENUNGGU PENGESAHAN |
+| `whoami` | semua | | `{role,email,studentIds}` |
+| `loginParent` | semua | `studentId, ic, token?` (token lama untuk tambah anak) | `{token,exp,students:[{id,name,kelas,tahap}]}` |
+| `loginCoordinator` | semua | `password` | `{token,exp}` (role admin) |
+| `getAll` | guru, admin (No. KP untuk admin sahaja) | | `{data:{MURID:[...],GURU,...,TETAPAN:{},UNIT:[{name,category}]}}` |
+| `searchStudents` | semua | `q` (min 3 huruf) | `{results:[{id,name,kelas}]}` (tiada No. KP) |
+| `getParentData` | ibubapa (admin: `studentIds` "TS1,TS2") | | `{children:[{id,name,kelas,tahap}], achievements:[baris PENCAPAIAN]}` |
 | `submitParentAchievement` | ibubapa anak itu | `row` (lajur PENCAPAIAN), `certificate`, `letter` = `{base64,fileName,mimeType}` | `{id,certificateUrl,letterUrl}`; STATUS SEMAKAN = MENUNGGU, SUMBER = IBU BAPA |
-| `reviewAchievement` | admin | `id, status (LULUS/DITOLAK/MENUNGGU), score?, category?, note?` | |
+| `reviewAchievement` | penyelaras log masuk sahaja | `id, status (LULUS/DITOLAK/MENUNGGU), score?, category?, note?` | |
 | `upsertRows` | guru, admin | `tab, rows[], keys?` | `{count}` |
 | `deleteRows` | guru, admin | `tab, match:[{LAJUR:nilai}]` | `{count}` |
 | `replaceGroup` | guru, admin | `tab, column, value, rows[]` | |
