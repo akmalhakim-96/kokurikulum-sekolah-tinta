@@ -44,6 +44,14 @@ export async function loginCoordinator(password: string): Promise<Session> {
   return s;
 }
 
+/** Guru: kod sekolah. Jika Apps Script tiada GURU_KOD, kod kosong pun diterima. */
+export async function loginTeacher(code: string): Promise<Session> {
+  const r = await callApi<{ token: string; exp: number }>('guru', 'loginTeacher', { code });
+  const s: Session = { kind: 'guru', token: r.token, exp: r.exp, students: [] };
+  setSession('guru', s);
+  return s;
+}
+
 // ---------- Ibu bapa ----------
 
 export type AchievementRowList = AchievementRow[];

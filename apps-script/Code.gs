@@ -88,13 +88,14 @@ function handle_(b) {
   }
   if (b.action === 'loginParent') return loginParent_(b);
   if (b.action === 'loginCoordinator') return loginCoordinator_(b);
+  if (b.action === 'loginTeacher') return loginTeacher_(b);
   if (b.action === 'reviewAchievement') {
     requireAdmin_(who);
     return reviewAchievement_(user, b);
   }
   // Semua tindakan tulis lain: guru atau admin sahaja.
   requireRole_(who, ['admin', 'guru']);
-  if (who.role === 'ibubapa') throw new Error('Tiada kebenaran.');
+  if (who.role === 'ibubapa' || who.role === 'none') throw new Error('Sila masukkan kod guru.');
   if ((b.action === 'upsertRows' || b.action === 'deleteRows') && b.tab === 'PENCAPAIAN' && who.role !== 'admin') {
     guardParentRows_(b.action === 'deleteRows' ? (b.match || []) : (b.rows || []));
   }
@@ -454,9 +455,11 @@ function submitParentAchievement_(user, b) {
 // Tiada Google Cloud. Token sesi dicipta oleh LogMasuk.gs:
 //   admin   : penyelaras, log masuk dengan kata laluan (Script Property PENYELARAS_PASSWORD)
 //   ibubapa : ibu bapa, log masuk dengan nama anak + No. KP / MyKid anak (hanya anak itu)
-//   open    : tanpa token (app guru). Boleh baca/tulis data biasa, tetapi TIDAK boleh
-//             meluluskan hantaran ibu bapa, mengubah baris hantaran ibu bapa, menghantar
-//             bagi pihak ibu bapa, atau melihat No. KP murid.
+//   open    : app guru (token kod guru, atau tanpa token jika Script Property GURU_KOD
+//             kosong). Boleh baca/tulis data biasa, tetapi TIDAK boleh meluluskan hantaran
+//             ibu bapa, mengubah baris hantaran ibu bapa, menghantar bagi pihak ibu bapa,
+//             atau melihat No. KP murid.
+//   none    : tanpa token bila GURU_KOD ditetapkan. Hanya boleh cari nama murid dan log masuk.
 
 var READ_ACTIONS = ['getAll', 'getParentData', 'searchStudents', 'whoami'];
 var IC_COLUMN = 'NO. KP / MYKID';
@@ -465,7 +468,8 @@ function identify_(token) {
   var p = verifySession_(token);
   if (p && p.k === 'a') return { role: 'admin', email: 'PENYELARAS', studentIds: [] };
   if (p && p.k === 'p') return { role: 'ibubapa', email: '', studentIds: (p.s || []).map(String) };
-  return { role: 'open', email: '', studentIds: [] };
+  if (p && p.k === 'g') return { role: 'open', email: 'GURU', studentIds: [] };
+  return { role: teacherCode_() ? 'none' : 'open', email: '', studentIds: [] };
 }
 
 function requireRole_(who, roles) {
@@ -516,7 +520,7 @@ function read_(who, action, p) {
     return { ok: true, role: who.role, children: studentsBrief_(ids), achievements: ach };
   }
   // getAll: app guru (mod terbuka) dan penyelaras. No. KP hanya untuk penyelaras.
-  if (who.role === 'ibubapa') throw new Error('Tiada kebenaran.');
+  if (who.role === 'ibubapa' || who.role === 'none') throw new Error('Sila masukkan kod guru.');
   var out = getAll_();
   if (who.role !== 'admin') {
     (out.data['MURID'] || []).forEach(function (m) { delete m[IC_COLUMN]; });

@@ -2,11 +2,12 @@
  * Sesi log masuk tanpa Google Cloud (token dicipta oleh apps-script/LogMasuk.gs).
  *   parent : ibu bapa, disahkan dengan No. KP / MyKid anak. Memegang senarai anak.
  *   coord  : penyelaras kokurikulum, disahkan dengan kata laluan.
+ *   guru   : app guru, disahkan dengan kod guru sekolah (jika ditetapkan).
  * Token disimpan dalam localStorage pelayar ini sahaja.
  */
 import { useEffect, useState } from 'react';
 
-export type SessionKind = 'parent' | 'coord';
+export type SessionKind = 'parent' | 'coord' | 'guru';
 
 export interface SessionStudent {
   id: string;
@@ -25,6 +26,7 @@ export interface Session {
 const KEY: Record<SessionKind, string> = {
   parent: 'tinta_sesi_ibubapa',
   coord: 'tinta_sesi_penyelaras',
+  guru: 'tinta_sesi_guru',
 };
 
 function load(kind: SessionKind): Session | null {
@@ -39,8 +41,12 @@ function load(kind: SessionKind): Session | null {
   }
 }
 
-const current: Record<SessionKind, Session | null> = { parent: load('parent'), coord: load('coord') };
-const subscribers: Record<SessionKind, Set<(s: Session | null) => void>> = { parent: new Set(), coord: new Set() };
+const current: Record<SessionKind, Session | null> = { parent: load('parent'), coord: load('coord'), guru: load('guru') };
+const subscribers: Record<SessionKind, Set<(s: Session | null) => void>> = {
+  parent: new Set(),
+  coord: new Set(),
+  guru: new Set(),
+};
 
 export function setSession(kind: SessionKind, s: Session | null) {
   current[kind] = s;

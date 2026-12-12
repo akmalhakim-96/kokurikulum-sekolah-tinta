@@ -220,11 +220,12 @@ export const Navigation: React.FC<NavigationProps> = ({
           )}
           {[
             { href: '#/semakan', label: 'Semakan Penyelaras', icon: <ClipboardList className="w-4 h-4" /> },
-            { href: '#/ibubapa', label: 'Portal Ibu Bapa', icon: <HeartHandshake className="w-4 h-4" /> },
+            { href: 'https://ibubapa.sekolahtinta.my/', label: 'Portal Ibu Bapa (laman ibu bapa)', icon: <HeartHandshake className="w-4 h-4" /> },
           ].map((l) => (
             <a
               key={l.href}
               href={l.href}
+              {...(l.href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
               title={isCollapsed ? l.label : undefined}
               className={`w-full group flex items-center rounded-2xl text-slate-300 hover:bg-white/10 hover:text-white font-medium ${
                 isCollapsed ? 'justify-center p-3' : 'px-3.5 py-2.5 space-x-3'

@@ -9,10 +9,10 @@ fail bukti dalam Google Drive melalui Apps Script (lihat `apps-script/README.md`
 
 | Alamat | Untuk |
 | --- | --- |
-| `/#/ibubapa` | Ibu bapa: cari nama anak, sahkan dengan No. MyKid anak, hantar pencapaian |
+| `https://ibubapa.sekolahtinta.my/` | Ibu bapa (laman berasingan, repo `portal-ibubapa-sekolah-tinta`): cari nama anak, sahkan dengan No. MyKid anak, hantar pencapaian |
 | `/#/semakan` | Penyelaras Kokurikulum (kata laluan): semak & lulus pencapaian |
 
-Pautan kedua-dua halaman ada di menu sisi app guru (bahagian "Portal Ibu Bapa").
+Pautan kedua-dua halaman ada di menu sisi app guru (bahagian "Portal Ibu Bapa"). Kod borang ibu bapa kini dalam repo portal-ibubapa-sekolah-tinta; `logic.ts` disalin ke sana, jadi ubah kedua-duanya bersama.
 
 ## Aliran
 
