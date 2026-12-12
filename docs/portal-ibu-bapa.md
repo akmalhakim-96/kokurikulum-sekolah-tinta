@@ -60,6 +60,16 @@ Logik ada dalam `src/parentPortal/logic.ts` (diuji: `npm test`).
    Secrets and variables > Actions > **Variables**: `VITE_APPS_SCRIPT_URL` dan
    `VITE_GOOGLE_CLIENT_ID`. Setiap push ke `main` membina dan menerbitkan app ke
    `https://akmalhakim-96.github.io/kokurikulum-sekolah-tinta/`.
+6. **Domain sendiri (pilihan)**:
+   - Di pembekal domain, tambah rekod DNS. Untuk subdomain (cth. `koko.sekolah.com`):
+     `CNAME` → `akmalhakim-96.github.io`. Untuk domain utama: empat rekod `A` →
+     `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`.
+   - Settings > Pages > Custom domain: taip domain, Save, tunggu semakan DNS, tanda
+     **Enforce HTTPS**.
+   - Tambah repo Variable `CUSTOM_DOMAIN` (nilai = domain itu) supaya app dibina di
+     akar `/`, kemudian Actions > Deploy > Run workflow.
+   - Google Cloud Console > OAuth Client ID > Authorized JavaScript origins: tambah
+     `https://<domain>`.
 
 ## Had versi ini
 

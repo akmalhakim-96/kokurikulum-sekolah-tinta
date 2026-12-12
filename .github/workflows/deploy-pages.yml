@@ -29,7 +29,8 @@ jobs:
       - run: bun run test
       - run: bun run build
         env:
-          BASE_PATH: /${{ github.event.repository.name }}/
+          # Domain sendiri (repo Variable CUSTOM_DOMAIN): laman di akar '/'. Tanpanya: /<nama-repo>/
+          BASE_PATH: ${{ vars.CUSTOM_DOMAIN && '/' || format('/{0}/', github.event.repository.name) }}
           VITE_APPS_SCRIPT_URL: ${{ vars.VITE_APPS_SCRIPT_URL }}
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
       # Laluan app guna #/... jadi 404.html hanya untuk alamat lama tanpa hash.
