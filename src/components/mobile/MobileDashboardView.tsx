@@ -10,6 +10,7 @@ import {
   CoCuMasterUnits 
 } from '../../types';
 import { TabType } from '../Navigation';
+import campusBannerImg from '../../assets/images/tinta_campus_banner_1790132028839.jpg';
 import { 
   CalendarDays, 
   ClipboardCheck, 

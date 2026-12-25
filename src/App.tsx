@@ -64,7 +64,13 @@ import {
   syncBrandingToCloud,
   syncMasterUnitsToCloud,
   syncBatchDutyLivingSkillsToCloud,
-  isCloudDatabaseEmpty
+  isCloudDatabaseEmpty,
+  loginStaff,
+  verifyStaffSession,
+  logoutStaff,
+  loadStaffSession,
+  onWriteError,
+  setCurrentUserLabel
 } from './sheetsBackend';
 
 import { Header } from './components/Header';
@@ -186,22 +192,11 @@ export default function App() {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   // Authentication & Roles
-  const [adminRole, setAdminRole] = useState<AdminRole>(() => {
-    const saved = localStorage.getItem('tinta_admin_role');
-    return (saved === 'master_admin' || saved === 'admin') ? (saved as AdminRole) : 'none';
-  });
-  const [isAdmin, setIsAdmin] = useState<boolean>(() => {
-    const saved = localStorage.getItem('tinta_admin_role');
-    return saved === 'master_admin' || saved === 'admin';
-  });
-
-  // Passwords State
-  const [adminPassword, setAdminPassword] = useState<string>(() => {
-    return localStorage.getItem('tinta_admin_password') || 'admin123';
-  });
-  const [masterPassword, setMasterPassword] = useState<string>(() => {
-    return localStorage.getItem('tinta_master_password') || 'master123';
-  });
+  // Peranan TIDAK dibaca dari localStorage. Ia hanya diberi selepas Apps Script
+  // mengesahkan token sesi (lihat useEffect verifyStaffSession di bawah).
+  const [adminRole, setAdminRole] = useState<AdminRole>('none');
+  const [isAdmin, setIsAdmin] = useState<boolean>(false);
+  const [hasStaffSession, setHasStaffSession] = useState<boolean>(() => !!loadStaffSession());
 
   // Teacher Authentication (Peranan Guru mengikut ID Guru)
   const [loggedInTeacher, setLoggedInTeacher] = useState<Teacher | null>(() => {
@@ -743,22 +738,45 @@ export default function App() {
     localStorage.setItem('tinta_available_academic_years', JSON.stringify(availableYears));
   }, [availableYears]);
 
-  // Sync Master Admin Credentials & Branding
+  // Kata laluan lama yang pernah disimpan dalam pelayar: buang terus.
   useEffect(() => {
-    localStorage.setItem('tinta_admin_password', adminPassword);
-  }, [adminPassword]);
+    localStorage.removeItem('tinta_admin_password');
+    localStorage.removeItem('tinta_master_password');
+    localStorage.removeItem('tinta_admin_role');
+    localStorage.removeItem('tinta_is_admin');
+  }, []);
+
+  // Sahkan sesi staf tersimpan dengan Apps Script sebelum memberi apa-apa peranan.
+  useEffect(() => {
+    let cancelled = false;
+    verifyStaffSession()
+      .then((level) => {
+        if (cancelled) return;
+        setHasStaffSession(!!level);
+        if (level === 'admin' || level === 'master_admin') {
+          setAdminRole(level);
+          setIsAdmin(true);
+        } else if (!level) {
+          setLoggedInTeacher(null);
+          localStorage.removeItem('tinta_logged_in_teacher');
+        }
+      })
+      .catch(() => {
+        // Tiada rangkaian: kekal tanpa peranan admin; token disemak semula bila log masuk.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
-    localStorage.setItem('tinta_master_password', masterPassword);
-  }, [masterPassword]);
+    setCurrentUserLabel(loggedInTeacher?.name || (adminRole === 'master_admin' ? 'MASTER ADMIN' : adminRole === 'admin' ? 'ADMIN' : 'app'));
+  }, [loggedInTeacher, adminRole]);
 
   useEffect(() => {
     localStorage.setItem('tinta_branding', JSON.stringify(branding));
   }, [branding]);
 
-  useEffect(() => {
-    localStorage.setItem('tinta_admin_role', adminRole);
-  }, [adminRole]);
 
   // Cloud Firestore Sync State
   const [cloudStatus, setCloudStatus] = useState<CloudSyncStatus>('syncing');
@@ -915,20 +933,33 @@ export default function App() {
     }
   };
 
-  // Emergency permanent God Password for Master Admin (cannot be changed, safe recovery)
-  const GOD_MASTER_PASSWORD = 'Wanhakim5';
-
-  const handleElevateToMaster = (passwordAttempt: string): boolean => {
-    if (
-      passwordAttempt === GOD_MASTER_PASSWORD ||
-      passwordAttempt === masterPassword ||
-      (masterPassword === 'master123' && passwordAttempt === 'master123')
-    ) {
-      setAdminRole('master_admin');
-      setIsAdmin(true);
-      return true;
+  // Naik taraf ke Master Admin: kata laluan disemak oleh Apps Script (Script Property MASTER_PASSWORD).
+  const handleElevateToMaster = async (passwordAttempt: string): Promise<boolean> => {
+    try {
+      const s = await loginStaff(passwordAttempt);
+      setHasStaffSession(true);
+      if (s.level === 'master_admin') {
+        setAdminRole('master_admin');
+        setIsAdmin(true);
+        return true;
+      }
+      if (s.level === 'admin') {
+        setAdminRole('admin');
+        setIsAdmin(true);
+      }
+      return false;
+    } catch {
+      return false;
     }
-    return false;
+  };
+
+  const handleLogoutAdmin = () => {
+    logoutStaff();
+    setHasStaffSession(false);
+    setIsAdmin(false);
+    setAdminRole('none');
+    if (currentTab === 'admin') setCurrentTab('dashboard');
+    showToast('Sesi Pentadbir telah ditamatkan.');
   };
 
   // Toast System
@@ -939,6 +970,22 @@ export default function App() {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3500);
   };
+
+  // Beritahu pengguna bila Apps Script menolak sesuatu tulisan (cth. belum log masuk).
+  const lastWriteErrorAt = React.useRef(0);
+  useEffect(() => {
+    return onWriteError((err) => {
+      const now = Date.now();
+      if (now - lastWriteErrorAt.current < 5000) return;
+      lastWriteErrorAt.current = now;
+      const msg = err.message || 'Ralat';
+      showToast(`Perubahan tidak disimpan ke Google Sheet: ${msg}`, 'error');
+      if (/log masuk/i.test(msg)) {
+        setHasStaffSession(false);
+        setIsAdminLoginModalOpen(true);
+      }
+    });
+  }, []);
 
   const handleDismissToast = (id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -1429,9 +1476,8 @@ export default function App() {
     setLoggedInTeacher(teacher);
     setIsAdmin(false);
     setAdminRole('none');
+    setHasStaffSession(true);
     localStorage.setItem('tinta_logged_in_teacher', JSON.stringify(teacher));
-    localStorage.setItem('tinta_is_admin', 'false');
-    localStorage.setItem('tinta_admin_role', 'none');
     if (currentTab === 'admin') {
       setCurrentTab('attendance');
     }
@@ -1441,6 +1487,8 @@ export default function App() {
   const handleTeacherLogout = () => {
     setLoggedInTeacher(null);
     localStorage.removeItem('tinta_logged_in_teacher');
+    logoutStaff();
+    setHasStaffSession(false);
     showToast('Sesi Guru telah dilog keluar.', 'info');
   };
 
@@ -1482,12 +1530,7 @@ export default function App() {
             adminRole={adminRole}
             branding={branding}
             onToggleAdminModal={() => setIsAdminLoginModalOpen(true)}
-            onLogoutAdmin={() => {
-              setIsAdmin(false);
-              setAdminRole('none');
-              if (currentTab === 'admin') setCurrentTab('dashboard');
-              showToast('Sesi Pentadbir telah ditamatkan.');
-            }}
+            onLogoutAdmin={handleLogoutAdmin}
             academicYear={academicYear}
             cloudStatus={cloudStatus}
             onOpenMoreMenu={() => setIsMobileMoreOpen(true)}
@@ -1502,12 +1545,7 @@ export default function App() {
             adminRole={adminRole}
             branding={branding}
             onToggleAdminModal={() => setIsAdminLoginModalOpen(true)}
-            onLogoutAdmin={() => {
-              setIsAdmin(false);
-              setAdminRole('none');
-              if (currentTab === 'admin') setCurrentTab('dashboard');
-              showToast('Sesi Pentadbir telah ditamatkan.');
-            }}
+            onLogoutAdmin={handleLogoutAdmin}
             currentTab={currentTab}
             onSelectTab={setCurrentTab}
             academicYear={academicYear}
@@ -1732,10 +1770,6 @@ export default function App() {
             adminRole={adminRole}
             branding={branding}
             onUpdateBranding={handleUpdateBranding}
-            adminPassword={adminPassword}
-            masterPassword={masterPassword}
-            onUpdateAdminPassword={setAdminPassword}
-            onUpdateMasterPassword={setMasterPassword}
             onElevateToMaster={handleElevateToMaster}
             googleSheetsConfig={googleSheetsConfig}
             onUpdateGoogleSheetsConfig={handleUpdateGoogleSheetsConfig}
@@ -1866,8 +1900,12 @@ export default function App() {
         isOpen={isAdminLoginModalOpen}
         onClose={() => setIsAdminLoginModalOpen(false)}
         teachers={teachers}
-        adminPassword={adminPassword}
-        masterPassword={masterPassword}
+        hasStaffSession={hasStaffSession}
+        onLoginStaff={async (password) => {
+          const s = await loginStaff(password);
+          setHasStaffSession(true);
+          return s.level;
+        }}
         onSuccessTeacherLogin={(teacher) => {
           handleTeacherLoginSuccess(teacher);
         }}

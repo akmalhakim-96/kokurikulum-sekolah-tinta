@@ -36,12 +36,8 @@ interface MasterAdminControlPanelProps {
   isMasterAdmin: boolean;
   branding: SchoolBranding;
   onUpdateBranding: (newBranding: SchoolBranding) => void;
-  adminPassword: string;
-  masterPassword: string;
-  onUpdateAdminPassword: (newPass: string) => void;
-  onUpdateMasterPassword: (newPass: string) => void;
   onResetAllData: () => void;
-  onElevateToMaster: (passwordAttempt: string) => boolean;
+  onElevateToMaster: (passwordAttempt: string) => Promise<boolean>;
   onShowToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
   onOpenManageUnits?: () => void;
   googleSheetsConfig: GoogleSheetsConfig;
@@ -55,10 +51,6 @@ export const MasterAdminControlPanel: React.FC<MasterAdminControlPanelProps> = (
   isMasterAdmin,
   branding,
   onUpdateBranding,
-  adminPassword,
-  masterPassword,
-  onUpdateAdminPassword,
-  onUpdateMasterPassword,
   onResetAllData,
   onElevateToMaster,
   onShowToast,
@@ -110,14 +102,6 @@ export const MasterAdminControlPanel: React.FC<MasterAdminControlPanelProps> = (
   const [adminAnnouncementDate, setAdminAnnouncementDate] = useState(
     branding.adminAnnouncementDate || '24 September 2026'
   );
-
-  // Passwords form state
-  const [newAdminPass, setNewAdminPass] = useState('');
-  const [showNewAdminPass, setShowNewAdminPass] = useState(false);
-
-  const [newMasterPass, setNewMasterPass] = useState('');
-  const [confirmMasterPass, setConfirmMasterPass] = useState('');
-  const [showNewMasterPass, setShowNewMasterPass] = useState(false);
 
   // Google Sheets & Drive Live Cloud Sync Form State
   const [clubsUrl, setClubsUrl] = useState(googleSheetsConfig.clubsUrl || '');
@@ -263,44 +247,9 @@ export const MasterAdminControlPanel: React.FC<MasterAdminControlPanelProps> = (
     onShowToast('Gambar banner atas dikembalikan ke foto asal kampus.', 'info');
   };
 
-  const handleSaveAdminPassword = (e: React.FormEvent) => {
+  const handleElevateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newAdminPass.trim()) {
-      onShowToast('Kata laluan admin tidak boleh kosong.', 'error');
-      return;
-    }
-    if (newAdminPass.trim().length < 4) {
-      onShowToast('Kata laluan admin mestilah sekurang-kurangnya 4 aksara.', 'error');
-      return;
-    }
-    onUpdateAdminPassword(newAdminPass.trim());
-    setNewAdminPass('');
-    onShowToast('Kata laluan Admin Biasa berjaya dikemaskini!', 'success');
-  };
-
-  const handleSaveMasterPassword = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newMasterPass.trim()) {
-      onShowToast('Kata laluan Master Admin tidak boleh kosong.', 'error');
-      return;
-    }
-    if (newMasterPass.trim().length < 4) {
-      onShowToast('Kata laluan Master Admin mestilah sekurang-kurangnya 4 aksara.', 'error');
-      return;
-    }
-    if (newMasterPass.trim() !== confirmMasterPass.trim()) {
-      onShowToast('Pengesahan kata laluan Master Admin tidak sepadan!', 'error');
-      return;
-    }
-    onUpdateMasterPassword(newMasterPass.trim());
-    setNewMasterPass('');
-    setConfirmMasterPass('');
-    onShowToast('Kata laluan Master Admin berjaya dikemaskini!', 'success');
-  };
-
-  const handleElevateSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const success = onElevateToMaster(unlockPassword.trim());
+    const success = await onElevateToMaster(unlockPassword.trim());
     if (success) {
       setUnlockPassword('');
       onShowToast('Pengesahan Master Admin berjaya! Anda kini mempunyai kawalan penuh.', 'success');
@@ -1170,134 +1119,18 @@ export const MasterAdminControlPanel: React.FC<MasterAdminControlPanelProps> = (
           <span className="text-[11px] text-slate-400">Kawalan Akses Berperingkat</span>
         </div>
 
-        <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Box 1: Kata Laluan Admin Biasa */}
-          <div className="p-5 rounded-2xl border border-slate-200 bg-slate-50/60 flex flex-col justify-between space-y-4">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2">
-                  <div className="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold">
-                    <Shield className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-xs sm:text-sm text-slate-900">Kata Laluan Admin Biasa</h4>
-                    <span className="text-[10px] text-indigo-600 font-semibold">Akses Operasi & Excel</span>
-                  </div>
-                </div>
-                <span className="text-[10px] bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full border border-slate-200 flex items-center gap-1 font-semibold">
-                  <Lock className="w-3 h-3 text-slate-400" />
-                  <span>Kata Laluan Aktif</span>
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Kata laluan ini digunakan oleh guru penyelaras/pentadbir operasi untuk menambah murid, guru, jadual dan muat naik fail Excel.
-              </p>
-            </div>
-
-            <form onSubmit={handleSaveAdminPassword} className="space-y-3 pt-2">
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Kata Laluan Admin Baru
-                </label>
-                <div className="relative">
-                  <input
-                    type={showNewAdminPass ? 'text' : 'password'}
-                    value={newAdminPass}
-                    onChange={(e) => setNewAdminPass(e.target.value)}
-                    placeholder="Masukkan kata laluan baru..."
-                    required
-                    className="w-full p-2.5 pr-10 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 text-xs bg-white"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowNewAdminPass(!showNewAdminPass)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                  >
-                    {showNewAdminPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs transition shadow-xs flex items-center justify-center space-x-1.5 cursor-pointer"
-              >
-                <Check className="w-4 h-4" />
-                <span>Simpan Kata Laluan Admin</span>
-              </button>
-            </form>
-          </div>
-
-          {/* Box 2: Kata Laluan Master Admin */}
-          <div className="p-5 rounded-2xl border border-amber-300 bg-amber-50/40 flex flex-col justify-between space-y-4">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2">
-                  <div className="w-8 h-8 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center font-bold">
-                    <Crown className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-xs sm:text-sm text-slate-900">Kata Laluan Master Admin</h4>
-                    <span className="text-[10px] text-amber-800 font-semibold">Akses Kawalan Tertinggi</span>
-                  </div>
-                </div>
-                <span className="text-[10px] bg-amber-100/80 text-amber-950 px-2.5 py-1 rounded-full border border-amber-300 flex items-center gap-1 font-bold">
-                  <Shield className="w-3 h-3 text-amber-700" />
-                  <span>Kawalan Tertinggi Aktif</span>
-                </span>
-              </div>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Kata laluan ini memegang hak pentadbiran tertinggi untuk mengawal logo, tajuk sistem, kata laluan dan reset data pangkalan.
-              </p>
-            </div>
-
-            <form onSubmit={handleSaveMasterPassword} className="space-y-3 pt-2">
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Kata Laluan Master Admin Baru
-                </label>
-                <div className="relative">
-                  <input
-                    type={showNewMasterPass ? 'text' : 'password'}
-                    value={newMasterPass}
-                    onChange={(e) => setNewMasterPass(e.target.value)}
-                    placeholder="Masukkan kata laluan master baru..."
-                    required
-                    className="w-full p-2.5 pr-10 rounded-xl border border-amber-300 focus:outline-none focus:ring-2 focus:ring-amber-500 text-slate-900 text-xs bg-white"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowNewMasterPass(!showNewMasterPass)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                  >
-                    {showNewMasterPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Sahkan Kata Laluan Master Admin Baru
-                </label>
-                <input
-                  type={showNewMasterPass ? 'text' : 'password'}
-                  value={confirmMasterPass}
-                  onChange={(e) => setConfirmMasterPass(e.target.value)}
-                  placeholder="Ulang semula kata laluan master..."
-                  required
-                  className="w-full p-2.5 rounded-xl border border-amber-300 focus:outline-none focus:ring-2 focus:ring-amber-500 text-slate-900 text-xs bg-white"
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="w-full py-2.5 px-4 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black rounded-xl text-xs transition shadow-xs flex items-center justify-center space-x-1.5 cursor-pointer"
-              >
-                <Check className="w-4 h-4" />
-                <span>Simpan Kata Laluan Master Admin</span>
-              </button>
-            </form>
-          </div>
+        <div className="p-6 space-y-3 text-xs text-slate-700 leading-relaxed">
+          <p>
+            Kata laluan <strong>tidak lagi disimpan dalam app atau pelayar</strong>. Ia disemak oleh Apps Script
+            supaya tiada sesiapa boleh melihatnya dalam kod web.
+          </p>
+          <p>Untuk menukar kata laluan: buka projek Apps Script &gt; <strong>Project Settings</strong> &gt; <strong>Script Properties</strong>, dan ubah nilai:</p>
+          <ul className="list-disc pl-5 space-y-1">
+            <li><strong>MASTER_PASSWORD</strong>: Master Admin (tetapan sistem dan penjenamaan)</li>
+            <li><strong>ADMIN_PASSWORD</strong>: Admin / HOD (murid, guru, takwim, import Excel)</li>
+            <li><strong>GURU_PASSWORD</strong>: kata laluan bersama guru penasihat</li>
+          </ul>
+          <p className="text-slate-500">Setiap kata laluan mesti sekurang-kurangnya 8 aksara. Untuk log keluar semua orang serta-merta, padam Script Property <strong>SESSION_SECRET</strong>.</p>
         </div>
       </div>
 
