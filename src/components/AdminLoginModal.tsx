@@ -9,8 +9,10 @@ interface AdminLoginModalProps {
   onSuccessTeacherLogin: (teacher: Teacher) => void;
   onSuccessAdminLogin: (role: 'admin' | 'master_admin') => void;
   onErrorLogin: (msg: string) => void;
-  adminPassword?: string;
-  masterPassword?: string;
+  /** Hantar kata laluan ke Apps Script. Pulangkan peranan yang disahkan oleh skrip, atau throw. */
+  onLoginStaff: (password: string) => Promise<'guru' | 'admin' | 'master_admin'>;
+  /** Benar jika pelayar ini sudah ada sesi staf yang sah (tidak perlu kata laluan guru lagi). */
+  hasStaffSession?: boolean;
 }
 
 export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
@@ -20,8 +22,8 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
   onSuccessTeacherLogin,
   onSuccessAdminLogin,
   onErrorLogin,
-  adminPassword = 'admin123',
-  masterPassword = 'master123'
+  onLoginStaff,
+  hasStaffSession = false
 }) => {
   // Mode: 'teacher' (default prominent view) or 'admin' (revealed via small button at bottom)
   const [loginMode, setLoginMode] = useState<'teacher' | 'admin'>('teacher');
@@ -29,6 +31,9 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
   // Teacher login state
   const [teacherSearchQuery, setTeacherSearchQuery] = useState('');
   
+  const [guruPassword, setGuruPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+
   // Admin password state
   const [adminInputPassword, setAdminInputPassword] = useState('');
   const [showAdminPassword, setShowAdminPassword] = useState(false);
@@ -49,6 +54,37 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
     );
   });
 
+  const findTeacher = (query: string): Teacher | undefined => {
+    const q = query.toLowerCase();
+    return (
+      teachers.find(t => t.id.toLowerCase() === q) ||
+      teachers.find(t => t.name.toLowerCase() === q) ||
+      teachers.find(t => t.name.toLowerCase().includes(q))
+    );
+  };
+
+  const finishTeacherLogin = async (found: Teacher) => {
+    if (!hasStaffSession) {
+      if (!guruPassword.trim()) {
+        setTeacherSearchQuery(found.name);
+        onErrorLogin('Sila masukkan kata laluan guru untuk log masuk.');
+        return;
+      }
+      setBusy(true);
+      try {
+        await onLoginStaff(guruPassword.trim());
+      } catch (err) {
+        onErrorLogin((err as Error).message || 'Log masuk gagal.');
+        return;
+      } finally {
+        setBusy(false);
+      }
+    }
+    setGuruPassword('');
+    onSuccessTeacherLogin(found);
+    onClose();
+  };
+
   // Handle Teacher Login
   const handleTeacherSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,18 +94,9 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
       return;
     }
 
-    // Try exact ID match first, then name match, then partial match
-    let found = teachers.find(t => t.id.toLowerCase() === query.toLowerCase());
-    if (!found) {
-      found = teachers.find(t => t.name.toLowerCase() === query.toLowerCase());
-    }
-    if (!found) {
-      found = teachers.find(t => t.name.toLowerCase().includes(query.toLowerCase()));
-    }
-
+    const found = findTeacher(query);
     if (found) {
-      onSuccessTeacherLogin(found);
-      onClose();
+      finishTeacherLogin(found);
     } else {
       if (teachers.length === 0) {
         onErrorLogin('Pangkalan data guru masih kosong. Pentadbir perlu mendaftar atau memautkan senarai guru terlebih dahulu.');
@@ -79,38 +106,27 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
     }
   };
 
-  // Permanent emergency God Password for Master Admin
-  const GOD_MASTER_PASSWORD = 'Wanhakim5';
-
-  // Handle Admin Password Login (Unified - Automatically resolves to ADMIN or Master Admin based on password)
-  const handleAdminSubmit = (e: React.FormEvent) => {
+  // Log masuk pentadbir: kata laluan disemak oleh Apps Script, yang menentukan ADMIN atau Master Admin.
+  const handleAdminSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = adminInputPassword.trim();
-
-    // 1. Check Master Admin password (or permanent emergency God password)
-    if (
-      trimmed === GOD_MASTER_PASSWORD ||
-      trimmed === masterPassword ||
-      (trimmed === 'master123' && masterPassword === 'master123')
-    ) {
+    if (!trimmed) return;
+    setBusy(true);
+    try {
+      const level = await onLoginStaff(trimmed);
       setAdminInputPassword('');
-      onSuccessAdminLogin('master_admin');
+      if (level === 'guru') {
+        onErrorLogin('Itu kata laluan guru. Anda log masuk sebagai guru; sila pilih nama anda.');
+        setLoginMode('teacher');
+        return;
+      }
+      onSuccessAdminLogin(level);
       onClose();
-      return;
+    } catch (err) {
+      onErrorLogin((err as Error).message || 'Kata laluan pentadbir tidak sah! Sila semak semula.');
+    } finally {
+      setBusy(false);
     }
-
-    // 2. Check Admin password (HOD / Admin)
-    if (
-      trimmed === adminPassword ||
-      (adminPassword === 'admin123' && (trimmed === 'admin123' || trimmed === 'tinta2026' || trimmed === 'admin'))
-    ) {
-      setAdminInputPassword('');
-      onSuccessAdminLogin('admin');
-      onClose();
-      return;
-    }
-
-    onErrorLogin('Kata laluan pentadbir tidak sah! Sila semak semula.');
   };
 
   return (
@@ -205,7 +221,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
                     <span>Senarai Guru Berdaftar ({teachers.length}):</span>
-                    <span className="text-slate-400 font-normal">Klik nama untuk terus log masuk</span>
+                    <span className="text-slate-400 font-normal">{hasStaffSession ? 'Klik nama untuk terus log masuk' : 'Klik nama, kemudian masukkan kata laluan guru'}</span>
                   </div>
 
                   <div className="max-h-36 overflow-y-auto space-y-1 pr-1 border border-slate-200/80 rounded-xl p-1.5 bg-slate-50">
@@ -215,8 +231,8 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                           key={t.id}
                           type="button"
                           onClick={() => {
-                            onSuccessTeacherLogin(t);
-                            onClose();
+                            if (hasStaffSession) finishTeacherLogin(t);
+                            else setTeacherSearchQuery(t.name);
                           }}
                           className="w-full text-left p-2 rounded-lg bg-white hover:bg-blue-50 border border-slate-200/70 hover:border-blue-300 transition flex items-center justify-between group cursor-pointer"
                         >
@@ -243,6 +259,27 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                 </div>
               )}
 
+              {!hasStaffSession && (
+                <div>
+                  <label className="block text-xs font-black text-slate-800 mb-1.5 uppercase tracking-wide">
+                    Kata Laluan Guru
+                  </label>
+                  <div className="relative">
+                    <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+                      <KeyRound className="w-4 h-4" />
+                    </div>
+                    <input
+                      type="password"
+                      value={guruPassword}
+                      onChange={(e) => setGuruPassword(e.target.value)}
+                      placeholder="Kata laluan yang diberi oleh penyelaras..."
+                      autoComplete="current-password"
+                      className="w-full pl-9 pr-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600 text-slate-900 text-sm font-bold bg-slate-50/50 focus:bg-white transition"
+                    />
+                  </div>
+                </div>
+              )}
+
               {/* Actions */}
               <div className="pt-2 flex items-center gap-2">
                 <button
@@ -254,10 +291,11 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-black text-xs transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                  disabled={busy}
+                  className="flex-1 py-2.5 px-4 rounded-xl bg-[#1D4ED8] disabled:opacity-60 hover:bg-[#1E40AF] text-white font-black text-xs transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <UserCheck className="w-4 h-4" />
-                  <span>Log Masuk Sebagai Guru</span>
+                  <span>{busy ? 'Menyemak...' : 'Log Masuk Sebagai Guru'}</span>
                 </button>
               </div>
             </form>
@@ -338,10 +376,11 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                   </button>
                   <button
                     type="submit"
-                    className="py-2.5 px-5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs transition shadow-xs flex items-center space-x-1.5 cursor-pointer"
+                    disabled={busy}
+                    className="py-2.5 px-5 rounded-xl bg-slate-900 disabled:opacity-60 hover:bg-slate-800 text-white font-black text-xs transition shadow-xs flex items-center space-x-1.5 cursor-pointer"
                   >
                     <Lock className="w-4 h-4 text-white" />
-                    <span>Sahkan Pentadbir</span>
+                    <span>{busy ? 'Menyemak...' : 'Sahkan Pentadbir'}</span>
                   </button>
                 </div>
               </div>

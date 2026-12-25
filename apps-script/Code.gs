@@ -88,13 +88,13 @@ function handle_(b) {
   }
   if (b.action === 'loginParent') return loginParent_(b);
   if (b.action === 'loginCoordinator') return loginCoordinator_(b);
+  if (b.action === 'loginStaff') return loginStaff_(b);
   if (b.action === 'reviewAchievement') {
     requireAdmin_(who);
     return reviewAchievement_(user, b);
   }
-  // Semua tindakan tulis lain: guru atau admin sahaja.
+  // Semua tindakan tulis lain: guru atau admin yang log masuk sahaja (token disemak di sini).
   requireRole_(who, ['admin', 'guru']);
-  if (who.role === 'ibubapa') throw new Error('Tiada kebenaran.');
   if ((b.action === 'upsertRows' || b.action === 'deleteRows') && b.tab === 'PENCAPAIAN' && who.role !== 'admin') {
     guardParentRows_(b.action === 'deleteRows' ? (b.match || []) : (b.rows || []));
   }
@@ -102,7 +102,7 @@ function handle_(b) {
     // App guru tidak menerima No. KP; jangan padam No. KP sedia ada bila baris murid disimpan.
     (b.rows || []).forEach(function (r) { if (!String(r[IC_COLUMN] || '').trim()) delete r[IC_COLUMN]; });
   }
-  if ((b.action === 'saveSettings' || b.action === 'saveUnits') && who.role !== 'admin' && who.role !== 'open') {
+  if ((b.action === 'saveSettings' || b.action === 'saveUnits') && who.role !== 'admin') {
     throw new Error('Hanya admin boleh menukar tetapan.');
   }
   switch (b.action) {
@@ -454,22 +454,27 @@ function submitParentAchievement_(user, b) {
 // Tiada Google Cloud. Token sesi dicipta oleh LogMasuk.gs:
 //   admin   : penyelaras, log masuk dengan kata laluan (Script Property PENYELARAS_PASSWORD)
 //   ibubapa : ibu bapa, log masuk dengan nama anak + No. KP / MyKid anak (hanya anak itu)
-//   open    : tanpa token (app guru). Boleh baca/tulis data biasa, tetapi TIDAK boleh
-//             meluluskan hantaran ibu bapa, mengubah baris hantaran ibu bapa, menghantar
-//             bagi pihak ibu bapa, atau melihat No. KP murid.
+//   admin   : juga Master Admin / Admin (HOD) yang log masuk dengan MASTER_PASSWORD / ADMIN_PASSWORD
+//   guru    : guru yang log masuk dengan GURU_PASSWORD. Boleh tulis data biasa, tetapi TIDAK
+//             boleh meluluskan hantaran ibu bapa, mengubah baris hantaran ibu bapa, atau melihat No. KP.
+//   open    : tanpa token. Baca sahaja (tiada No. KP). Semua tulisan ditolak.
 
 var READ_ACTIONS = ['getAll', 'getParentData', 'searchStudents', 'whoami'];
 var IC_COLUMN = 'NO. KP / MYKID';
 
 function identify_(token) {
   var p = verifySession_(token);
-  if (p && p.k === 'a') return { role: 'admin', email: 'PENYELARAS', studentIds: [] };
+  if (p && p.k === 'a') return { role: 'admin', level: 'penyelaras', email: 'PENYELARAS', studentIds: [] };
+  if (p && p.k === 's' && (p.l === 'master_admin' || p.l === 'admin')) {
+    return { role: 'admin', level: p.l, email: p.l === 'master_admin' ? 'MASTER ADMIN' : 'ADMIN', studentIds: [] };
+  }
+  if (p && p.k === 's' && p.l === 'guru') return { role: 'guru', level: 'guru', email: '', studentIds: [] };
   if (p && p.k === 'p') return { role: 'ibubapa', email: '', studentIds: (p.s || []).map(String) };
-  return { role: 'open', email: '', studentIds: [] };
+  return { role: 'open', level: '', email: '', studentIds: [] };
 }
 
 function requireRole_(who, roles) {
-  if (who.role === 'open') return;
+  if (who.role === 'open') throw new Error('Sila log masuk dahulu (sesi tiada atau sudah tamat).');
   if (roles.indexOf(who.role) < 0) throw new Error('Tiada kebenaran.');
 }
 
@@ -495,7 +500,7 @@ function guardParentRows_(rows) {
 }
 
 function read_(who, action, p) {
-  if (action === 'whoami') return { ok: true, role: who.role, email: who.email, studentIds: who.studentIds };
+  if (action === 'whoami') return { ok: true, role: who.role, level: who.level || '', email: who.email, studentIds: who.studentIds };
   if (action === 'searchStudents') {
     // Untuk ibu bapa log masuk: nama dan kelas sahaja, tiada No. KP dipulangkan.
     var q = String(p.q || '').toUpperCase().trim();

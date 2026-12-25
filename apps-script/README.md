@@ -34,9 +34,15 @@ Pilih salah satu:
 
 Salin juga fail **LogMasuk.gs** dan **SemakanAI.gs** ke projek Apps Script.
 
-- **Guru**: tiada log masuk. App guru boleh membaca dan menulis data biasa
-  (seperti Firebase lama), jadi jangan kongsi URL Web App di luar guru. Guru **tidak**
-  menerima No. KP murid dan tidak boleh mengubah atau meluluskan hantaran ibu bapa.
+- **Guru, Admin dan Master Admin**: kata laluan disimpan dalam Script Properties sahaja,
+  bukan dalam kod app. Apps Script > Project Settings > Script Properties > tambah:
+  - `GURU_PASSWORD`: satu kata laluan dikongsi oleh semua guru (baca dan tulis data biasa).
+  - `ADMIN_PASSWORD`: admin (HOD), boleh tukar tetapan dan unit.
+  - `MASTER_PASSWORD`: master admin, akses penuh.
+  Setiap satu sekurang-kurangnya 8 aksara. App menghantar kata laluan ke Apps Script
+  (`loginStaff`), dan Apps Script memulangkan token bertandatangan. Tanpa token, semua
+  tulisan ditolak. Membaca data (`getAll`) masih terbuka tetapi tanpa No. KP murid.
+  5 cubaan salah = dikunci 30 minit.
 - **Penyelaras** (halaman `#/semakan`): satu kata laluan. Apps Script > Project Settings >
   Script Properties > tambah `PENYELARAS_PASSWORD` (sekurang-kurangnya 8 aksara).
   Hanya penyelaras yang log masuk boleh meluluskan / menolak hantaran ibu bapa.
@@ -45,7 +51,9 @@ Salin juga fail **LogMasuk.gs** dan **SemakanAI.gs** ke projek Apps Script.
   beberapa anak. 5 cubaan salah = dikunci 30 minit.
 - Sesi disimpan sebagai token bertandatangan (Script Property `SESSION_SECRET`, dicipta
   sendiri). Padam property itu untuk log keluar semua orang.
-- Kata laluan admin dalam kod app (AdminLoginModal.tsx, App.tsx) masih tertulis dalam kod.
+- **Urutan naik taraf**: (1) tambah tiga Script Properties di atas, (2) tampal Code.gs dan
+  LogMasuk.gs baru, Deploy > Manage deployments > Edit > New version, (3) baru gabung
+  perubahan app. App lama tidak boleh menulis ke skrip baru, dan sebaliknya.
 
 ## 4. Peraturan Sheet
 
@@ -67,6 +75,7 @@ Semua panggilan: `POST <URL>` dengan `Content-Type: text/plain` dan badan JSON
 | `whoami` | semua | | `{role,email,studentIds}` |
 | `loginParent` | semua | `studentId, ic, token?` (token lama untuk tambah anak) | `{token,exp,students:[{id,name,kelas,tahap}]}` |
 | `loginCoordinator` | semua | `password` | `{token,exp}` (role admin) |
+| `loginStaff` | semua | `password` | `{token,exp,level}` (guru / admin / master_admin) |
 | `getAll` | guru, admin (No. KP untuk admin sahaja) | | `{data:{MURID:[...],GURU,...,TETAPAN:{},UNIT:[{name,category}]}}` |
 | `searchStudents` | semua | `q` (min 3 huruf) | `{results:[{id,name,kelas}]}` (tiada No. KP) |
 | `getParentData` | ibubapa (admin: `studentIds` "TS1,TS2") | | `{children:[{id,name,kelas,tahap}], achievements:[baris PENCAPAIAN]}` |

@@ -83,11 +83,7 @@ interface AdminDashboardViewProps {
   adminRole: AdminRole;
   branding: SchoolBranding;
   onUpdateBranding: (newBranding: SchoolBranding) => void;
-  adminPassword: string;
-  masterPassword: string;
-  onUpdateAdminPassword: (newPass: string) => void;
-  onUpdateMasterPassword: (newPass: string) => void;
-  onElevateToMaster: (passwordAttempt: string) => boolean;
+  onElevateToMaster: (passwordAttempt: string) => Promise<boolean>;
   googleSheetsConfig: GoogleSheetsConfig;
   onUpdateGoogleSheetsConfig: (newConfig: GoogleSheetsConfig) => void;
   onSyncAllGoogleSheets: () => Promise<void>;
@@ -128,10 +124,6 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   adminRole,
   branding,
   onUpdateBranding,
-  adminPassword,
-  masterPassword,
-  onUpdateAdminPassword,
-  onUpdateMasterPassword,
   onElevateToMaster,
   googleSheetsConfig,
   onUpdateGoogleSheetsConfig,
@@ -1344,10 +1336,6 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           isMasterAdmin={adminRole === 'master_admin'}
           branding={branding}
           onUpdateBranding={onUpdateBranding}
-          adminPassword={adminPassword}
-          masterPassword={masterPassword}
-          onUpdateAdminPassword={onUpdateAdminPassword}
-          onUpdateMasterPassword={onUpdateMasterPassword}
           onResetAllData={onResetToSample}
           onElevateToMaster={onElevateToMaster}
           onShowToast={onShowToast}

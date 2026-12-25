@@ -655,7 +655,8 @@ export function mapExcelToStudents(rows: any[]): Student[] {
     const clubRole = findRowValue(row, ['Jawatan Kelab', 'Role Kelab', 'Role Club']) || 'Ahli Aktif';
 
     students.push({
-      id: `std-imp-${Date.now()}-${index}`,
+      // Guna No Murid sebagai ID supaya import semula mengemas kini murid yang sama (bukan menduplikasi).
+      id: studentId || `std-imp-${Date.now()}-${index}`,
       name,
       studentId,
       level,

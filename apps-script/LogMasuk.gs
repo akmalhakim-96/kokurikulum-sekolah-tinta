@@ -141,3 +141,40 @@ function loginCoordinator_(b) {
   log_('PENYELARAS', 'LOG MASUK PENYELARAS', '', '', '');
   return { token: signSession_({ k: 'a', exp: exp }), exp: exp };
 }
+
+// ---------------------------------------------------------------- Staf: guru, admin, master admin
+
+var STAFF_SESSION_DAYS = { guru: 30, admin: 7, master_admin: 7 };
+
+/**
+ * b: {password}. Kata laluan staf disimpan dalam Script Properties sahaja (bukan dalam kod app):
+ *   MASTER_PASSWORD  Master Admin (tetapan sistem, penjenamaan, tetapan semula)
+ *   ADMIN_PASSWORD   Admin / HOD (urus murid, guru, takwim, import Excel)
+ *   GURU_PASSWORD    kata laluan bersama guru (kehadiran, laporan, pencapaian)
+ * Setiap satu mesti sekurang-kurangnya 8 aksara, jika tidak ia tidak diterima.
+ * Peranan ditentukan oleh skrip ini, bukan oleh pelayar.
+ */
+function loginStaff_(b) {
+  var props = PropertiesService.getScriptProperties();
+  var given = String(b.password || '').trim();
+  if (!given) throw new Error('Sila masukkan kata laluan.');
+  var levels = [['master_admin', 'MASTER_PASSWORD'], ['admin', 'ADMIN_PASSWORD'], ['guru', 'GURU_PASSWORD']];
+  var configured = levels.filter(function (l) { return String(props.getProperty(l[1]) || '').length >= 8; });
+  if (!configured.length) {
+    throw new Error('Kata laluan staf belum ditetapkan dalam Apps Script (Script Properties MASTER_PASSWORD / ADMIN_PASSWORD / GURU_PASSWORD).');
+  }
+  if (tooManyFails_('staff')) throw new Error('Terlalu banyak cubaan. Cuba lagi selepas 30 minit.');
+  var level = '';
+  configured.forEach(function (l) {
+    if (!level && safeEqual_(given, String(props.getProperty(l[1])))) level = l[0];
+  });
+  if (!level) {
+    noteFail_('staff');
+    throw new Error('Kata laluan tidak sah.');
+  }
+  clearFails_('staff');
+  var exp = Date.now() + STAFF_SESSION_DAYS[level] * 86400000;
+  var who = String(b.user || '').replace(/[\r\n]+/g, ' ').trim().slice(0, 100);
+  log_(who || level.toUpperCase(), 'LOG MASUK ' + level.toUpperCase(), '', '', '');
+  return { token: signSession_({ k: 's', l: level, exp: exp }), exp: exp, level: level };
+}

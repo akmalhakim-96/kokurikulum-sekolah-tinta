@@ -53,10 +53,87 @@ export function setBackendUrl(url: string) {
 }
 
 let idToken: string | null = null;
-/** Token sesi (apps-script/LogMasuk.gs). App guru tidak log masuk; token hanya untuk penyelaras. */
+/** Token sesi (apps-script/LogMasuk.gs). Semua tulisan memerlukan token staf yang sah. */
 export function setIdToken(token: string | null) {
   idToken = token;
   refreshSoon(0);
+}
+
+// ---------------------------------------------------------------- Sesi staf (guru / admin / master admin)
+//
+// Kata laluan disemak oleh Apps Script (Script Properties), bukan dalam kod app.
+// Pelayar hanya menyimpan token bertandatangan; peranan sebenar disahkan semula
+// oleh skrip (whoami) setiap kali app dibuka.
+
+export type StaffLevel = 'guru' | 'admin' | 'master_admin';
+export interface StaffSession {
+  token: string;
+  exp: number;
+  level: StaffLevel;
+}
+const STAFF_KEY = 'tinta_sesi_staf';
+
+export function loadStaffSession(): StaffSession | null {
+  try {
+    const raw = localStorage.getItem(STAFF_KEY);
+    if (!raw) return null;
+    const s = JSON.parse(raw) as StaffSession;
+    if (!s?.token || !s.exp || s.exp < Date.now() + 60_000) return null;
+    return s;
+  } catch {
+    return null;
+  }
+}
+
+function saveStaffSession(s: StaffSession | null) {
+  try {
+    if (s) localStorage.setItem(STAFF_KEY, JSON.stringify(s));
+    else localStorage.removeItem(STAFF_KEY);
+  } catch {
+    // mod peribadi
+  }
+}
+
+{
+  const s = loadStaffSession();
+  if (s) idToken = s.token;
+}
+
+/** Log masuk staf. Pulangkan peranan yang ditentukan oleh Apps Script. */
+export async function loginStaff(password: string): Promise<StaffSession> {
+  const r = await call<{ token: string; exp: number; level: StaffLevel }>('loginStaff', { password });
+  const s: StaffSession = { token: r.token, exp: r.exp, level: r.level };
+  saveStaffSession(s);
+  setIdToken(s.token);
+  return s;
+}
+
+/** Sahkan token tersimpan dengan Apps Script. Pulangkan peranan sah, atau null. */
+export async function verifyStaffSession(): Promise<StaffLevel | null> {
+  const s = loadStaffSession();
+  if (!s) return null;
+  const r = await call<{ role: string; level?: string }>('whoami');
+  const level = r.level as StaffLevel;
+  if ((r.role === 'admin' || r.role === 'guru') && (level === 'guru' || level === 'admin' || level === 'master_admin')) {
+    if (level !== s.level) saveStaffSession({ ...s, level });
+    return level;
+  }
+  logoutStaff();
+  return null;
+}
+
+export function logoutStaff() {
+  saveStaffSession(null);
+  setIdToken(null);
+}
+
+const writeErrorListeners = new Set<(e: Error) => void>();
+/** Dipanggil bila sesuatu tulisan ditolak oleh Apps Script (cth. belum log masuk). */
+export function onWriteError(fn: (e: Error) => void): () => void {
+  writeErrorListeners.add(fn);
+  return () => {
+    writeErrorListeners.delete(fn);
+  };
 }
 
 let currentUser = 'app';
@@ -144,6 +221,9 @@ async function write(action: string, body: Record<string, unknown>) {
   pendingWrites++;
   try {
     return await call(action, body);
+  } catch (e) {
+    writeErrorListeners.forEach((l) => l(e as Error));
+    throw e;
   } finally {
     pendingWrites--;
     refreshSoon();
