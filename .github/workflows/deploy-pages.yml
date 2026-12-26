@@ -4,9 +4,9 @@
 #   VITE_APPS_SCRIPT_URL   URL Web App Apps Script (berakhir /exec)
 name: Deploy ke GitHub Pages
 
+# DIHENTIKAN 26 Dis 2026: domain kokurikulum.sekolahtinta.my kini milik PAJSK2027new.
+# Hanya terbit jika dijalankan sendiri, tanpa domain khas.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -35,7 +35,6 @@ jobs:
         run: |
           cd dist
           touch .nojekyll
-          echo "kokurikulum.sekolahtinta.my" > CNAME
           git init -q -b gh-pages
           git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Terbit dari ${GITHUB_SHA}"
